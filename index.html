@@ -1935,7 +1935,7 @@ window.aarnaMergeRegistry = function (localRaw, incomingRaw) {
           <select id="inventory-filter-available" onchange="filterInventoryTable()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
             <option value="all">All available stock</option>
             <option value="positive">Available stock (more than 0)</option>
-            <option value="low">Low stock (0–10)</option>
+            <option value="low">Low stock (at or below minimum)</option>
             <option value="zero">Out of stock (0 or less)</option>
           </select>
           <select id="inventory-filter-status" onchange="filterInventoryTable()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
@@ -5495,7 +5495,7 @@ Email: aarnaenterprises251@gmail.com</div>
         msg += 'No inventory entries available.';
       } else {
         items.forEach((it, index) => {
-          const status = it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= 10 ? 'Low Stock' : 'In Stock');
+          const status = it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= aarnaLow(it.name) ? 'Low Stock' : 'In Stock');
           msg += `${index + 1}. *${it.name}*\nPurchased: ${it.purchasedKg.toFixed(2)} ${aarnaUnit(it.name)} | Sold: ${it.soldKg.toFixed(2)} ${aarnaUnit(it.name)}\nAvailable: *${it.availableKg.toFixed(2)} ${aarnaUnit(it.name)}* (${status})\n\n`;
         });
         const totalPurchased = items.reduce((sum, it) => sum + it.purchasedKg, 0);
@@ -5546,7 +5546,7 @@ Email: aarnaenterprises251@gmail.com</div>
           if (!items.length) { doc.text('No inventory entries yet.', left, y); y += 7; }
           items.forEach((it, i) => {
             if (y > pageH - 22) { doc.addPage(); y = 18; drawHeader(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); }
-            const status = it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= 10 ? 'Low Stock' : 'In Stock');
+            const status = it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= aarnaLow(it.name) ? 'Low Stock' : 'In Stock');
             doc.setDrawColor(220, 226, 234); doc.line(left, y + 2, pageW - left, y + 2);
             doc.text(String(i + 1), cols[0], y);
             doc.text(doc.splitTextToSize(String(it.name || ''), 75)[0] || '', cols[1], y);
@@ -5565,7 +5565,7 @@ Email: aarnaenterprises251@gmail.com</div>
           return;
         }
         // Reliable print-to-PDF fallback when the PDF library is unavailable.
-        const rows = items.map((it, i) => `<tr><td>${i+1}</td><td>${String(it.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</td><td>${it.purchasedKg.toFixed(2)}</td><td>${it.soldKg.toFixed(2)}</td><td>${it.availableKg.toFixed(2)}</td><td>${it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= 10 ? 'Low Stock' : 'In Stock')}</td></tr>`).join('');
+        const rows = items.map((it, i) => `<tr><td>${i+1}</td><td>${String(it.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</td><td>${it.purchasedKg.toFixed(2)}</td><td>${it.soldKg.toFixed(2)}</td><td>${it.availableKg.toFixed(2)}</td><td>${it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= aarnaLow(it.name) ? 'Low Stock' : 'In Stock')}</td></tr>`).join('');
         const w = window.open('', '_blank');
         if (!w) throw new Error('Pop-up blocked. Allow pop-ups or open this app in Chrome to save PDF.');
         w.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stock Report</title><style>body{font:12px Arial;color:#111;background:#fff;padding:18px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:7px;text-align:right}th:nth-child(2),td:nth-child(2),th:last-child,td:last-child{text-align:left}thead{background:#e8edf5}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body><h1>AARNA ENTERPRISES</h1><h2>Stock / Inventory Report</h2><p>Generated on ${date}</p><table><thead><tr><th>S.No.</th><th>Item Name</th><th>Purchased</th><th>Sold</th><th>Available</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="6">No inventory entries yet.</td></tr>'}</tbody><tfoot><tr><th colspan="2">TOTAL</th><th>${totalPurchased.toFixed(2)}</th><th>${totalSold.toFixed(2)}</th><th>${totalAvailable.toFixed(2)}</th><th></th></tr></tfoot></table></body></html>`);
@@ -5584,9 +5584,9 @@ Email: aarnaenterprises251@gmail.com</div>
       const availableFilter = document.getElementById('inventory-filter-available')?.value || 'all';
       const statusFilter = document.getElementById('inventory-filter-status')?.value || 'all';
       const filtered = inventoryFilterCache.filter(it => {
-        const status = it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= 10 ? 'Low Stock' : 'In Stock');
+        const status = it.availableKg <= 0 ? 'Out of Stock' : (it.availableKg <= aarnaLow(it.name) ? 'Low Stock' : 'In Stock');
         const nameMatch = it.name.toLowerCase().includes(name);
-        const qtyMatch = availableFilter === 'positive' ? it.availableKg > 0 : availableFilter === 'low' ? (it.availableKg > 0 && it.availableKg <= 10) : availableFilter === 'zero' ? it.availableKg <= 0 : true;
+        const qtyMatch = availableFilter === 'positive' ? it.availableKg > 0 : availableFilter === 'low' ? (it.availableKg > 0 && it.availableKg <= aarnaLow(it.name)) : availableFilter === 'zero' ? it.availableKg <= 0 : true;
         return nameMatch && qtyMatch && (statusFilter === 'all' || status === statusFilter);
       });
       const tbody = document.getElementById('inventory-tbody');
@@ -5595,10 +5595,10 @@ Email: aarnaenterprises251@gmail.com</div>
       if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="5" class="text-center p-3 text-slate-400">No matching inventory items.</td></tr>'; return; }
       filtered.forEach(item => {
         const stockKg = item.availableKg;
-        const status = stockKg <= 0 ? 'Out of Stock' : (stockKg <= 10 ? 'Low Stock' : 'In Stock');
+        const status = stockKg <= 0 ? 'Out of Stock' : (stockKg <= aarnaLow(item.name) ? 'Low Stock' : 'In Stock');
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-200 hover:bg-slate-50 transition';
-        tr.innerHTML = `<td class="p-2 border border-slate-200 font-bold text-slate-800"></td><td class="p-2 border border-slate-200 text-right font-semibold text-blue-700 tabular-nums">${item.purchasedKg.toFixed(2)} ${aarnaUnit(item.name)}</td><td class="p-2 border border-slate-200 text-right font-semibold text-slate-700 tabular-nums">${item.soldKg.toFixed(2)} ${aarnaUnit(item.name)}</td><td class="p-2 border border-slate-200 text-right font-black tabular-nums ${stockKg <= 5 ? 'text-rose-600' : 'text-emerald-700'}">${stockKg.toFixed(2)} ${aarnaUnit(item.name)}</td><td class="p-2 border border-slate-200 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${stockKg <= 0 ? 'bg-red-100 text-red-700' : (stockKg <= 10 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')}">${status}</span></td>`;
+        tr.innerHTML = `<td class="p-2 border border-slate-200 font-bold text-slate-800"></td><td class="p-2 border border-slate-200 text-right font-semibold text-blue-700 tabular-nums">${item.purchasedKg.toFixed(2)} ${aarnaUnit(item.name)}</td><td class="p-2 border border-slate-200 text-right font-semibold text-slate-700 tabular-nums">${item.soldKg.toFixed(2)} ${aarnaUnit(item.name)}</td><td class="p-2 border border-slate-200 text-right font-black tabular-nums ${stockKg <= Math.max(0,aarnaLow(item.name)) ? 'text-rose-600' : 'text-emerald-700'}">${stockKg.toFixed(2)} ${aarnaUnit(item.name)}</td><td class="p-2 border border-slate-200 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${stockKg <= 0 ? 'bg-red-100 text-red-700' : (stockKg <= aarnaLow(item.name) ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')}">${status}</span></td>`;
         tr.firstElementChild.textContent = item.name;
         tbody.appendChild(tr);
       });
@@ -5662,7 +5662,7 @@ Email: aarnaenterprises251@gmail.com</div>
 
       const itemsArr = Object.values(invMap).sort((a, b) => b.soldKg - a.soldKg);
       const topSelling = itemsArr[0];
-      const lowStockItems = Object.values(invMap).filter(i => (i.purchasedKg - i.soldKg) <= 10);
+      const lowStockItems = Object.values(invMap).filter(i => (i.purchasedKg - i.soldKg) <= aarnaLow(i.name));
 
       let highestPendingCust = null;
       let maxPending = 0;
@@ -5859,7 +5859,7 @@ Email: aarnaenterprises251@gmail.com</div>
       addSheet('Suppliers', getDB(KEY_SUPPLIERS).map(x=>({'Supplier':x.name,'Phone':x.phone||'','Address':x.address||''})), 'No suppliers');
       addSheet('Expenses', getDB(KEY_EXPENSES).map(x=>({'Date':x.date,'Expense Name':x.title,'Type':x.type||'Other','Remark':x.remark||'','Amount':x.amount})), 'No expenses');
       addSheet('Customers', customers.map(c=>({'Customer Name':c.name,'Phone':c.phone,'Address':c.address,'GSTIN':c.gstin||'','Notes':c.notes||''})), 'No customers');
-      addSheet('Inventory Stock', getInventoryReportItems().map((it,i)=>({'S.No.':i+1,'Item Name':it.name,'Unit':aarnaUnit(it.name),'Purchased':it.purchasedKg,'Sold':it.soldKg,'Available':it.availableKg,'Status':it.availableKg<=0?'Out of Stock':it.availableKg<=10?'Low Stock':'In Stock'})), 'No inventory entries');
+      addSheet('Inventory Stock', getInventoryReportItems().map((it,i)=>({'S.No.':i+1,'Item Name':it.name,'Unit':aarnaUnit(it.name),'Purchased':it.purchasedKg,'Sold':it.soldKg,'Available':it.availableKg,'Status':it.availableKg<=0?'Out of Stock':it.availableKg<=aarnaLow(it.name)?'Low Stock':'In Stock'})), 'No inventory entries');
       addSheet('Reminders', reminders.map(r=>({'Title':r.title||r.name||'','Type':r.type||'','Due Date':r.dueDate||r.date||'','Customer':r.customerName||'','Phone':r.phone||'','Amount':r.amount||'','Completed':!!r.completed,'Notes':r.notes||r.description||''})), 'No reminders');
       addSheet('Item Master', itemMaster.map(it=>({'Item Name':typeof it==='string'?it:(it.name||it.itemName||''),'Unit':it.unit||'KG','Category':it.category||'','Rate':it.rate||''})), 'No item master records');
       addSheet('Recycle Bin', recycleBin.map(r=>({'Type':r.type||'','Deleted At':r.deletedAt||'','Record ID':r.id||'','Name':(r.data&&(r.data.customerName||r.data.supplier))||''})), 'Recycle bin empty');
@@ -8706,7 +8706,7 @@ Email: aarnaenterprises251@gmail.com</div>
   // Include a cost field on future opening-stock additions. Existing adjustments are retained.
   window.recordStockAdjustment=function(){
     const item=prompt('Item name (use the exact item name):');if(!item||!item.trim())return;
-    const qty=Number(prompt('Quantity adjustment (in the item's own unit). Use + for opening/add stock and - for damaged/missing stock:','0'));
+    const qty=Number(prompt('Quantity adjustment (in the item own unit). Use + for opening/add stock and - for damaged/missing stock:','0'));
     if(!Number.isFinite(qty)||qty===0){alert('Enter a non-zero valid quantity.');return;}
     const reason=prompt('Reason (Opening stock / Damage / Correction / Other):','Opening stock')||'Adjustment';
     const date=prompt('Date (YYYY-MM-DD):',new Date().toISOString().slice(0,10));
@@ -9763,7 +9763,7 @@ function supDues(){const ps=getDB(KEY_PURCHASES),pay=getDB(KEY_SUPPLIER_PAYMENTS
     return{key:k,name:c.name,purchases:list.reduce((a,x)=>a+x.total,0),paid:c.paid,total,days:d,due,left,open,list,pays:c.pays,opening:c.opening,lastPay:c.lastPay,fresh,advance:Math.max(0,pool)}}).sort((a,b)=>(a.left==null?9e9:a.left)-(b.left==null?9e9:b.left))}
 function stockRows(){const mv=getStockMovementRows(),cm=costs(),since=new Date(Date.now()-30*864e5).toISOString().slice(0,10),sold={},mins=jget(K.stmin,{}),st=S();
   getDB(KEY_BILLS).filter(b=>String(b.date)>=since).forEach(b=>(b.items||[]).forEach(it=>{const k=L(it.name);sold[k]=(sold[k]||0)+num(it.qty)}));
-  return mv.map(r=>{const k=L(r.name),d=(sold[k]||0)/30,stock=r.balance,itx=window.aarna16?aarna16.findItem(r.name):null,ikg=itx&&itx.unit&&itx.unit.toLowerCase()!=='kg'?(num(itx.kgPerUnit)||1):1,min=(itx&&num(itx.minStock)>0)?num(itx.minStock)*ikg:(mins[k]!=null?num(mins[k]):Math.max(num(window.aarnaPS?window.aarnaPS().lowKg:0),Math.ceil(d*7))),c=cm[k];
+  return mv.map(r=>{const k=L(r.name),d=(sold[k]||0)/30,stock=r.balance,itx=window.aarna16?aarna16.findItem(r.name):null,ikg=itx&&itx.unit&&itx.unit.toLowerCase()!=='kg'?(num(itx.kgPerUnit)||1):1,min=(itx&&num(itx.minStock)>0)?num(itx.minStock):(mins[k]!=null?num(mins[k]):Math.max(num(window.aarnaPS?window.aarnaPS().minDef:0),Math.ceil(d*7))),c=cm[k];
     return{key:k,name:r.name,stock,daily:d,min,days:d>0?stock/d:Infinity,sug:Math.max(0,Math.ceil(d*st.reorderDays-stock)),cost:c?c.cInc:0,hasCost:!!c,sale:r.sale}}).sort((a,b)=>a.days-b.days)}
 const modeOf=m=>/cash/i.test(m||'')?'cash':/upi|phonepe|gpay|paytm|google/i.test(m||'')?'upi':'bank';
 
@@ -10107,7 +10107,7 @@ const addDays=(d,n)=>{const x=new Date(d||today());x.setDate(x.getDate()+num(n))
 const r2=v=>Math.round((num(v)+Number.EPSILON)*100)/100;
 function toast(m){let e=$('a4-toast');if(!e){e=document.createElement('div');e.id='a4-toast';document.body.appendChild(e)}e.textContent=m;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2400)}
 /* ================= project-wise settings ================= */
-const DEFPS={gst:5,units:[{n:'KG',f:1},{n:'Pcs',f:0},{n:'Packet',f:0},{n:'Carton',f:0},{n:'Bag',f:0},{n:'Box',f:0}],saleUnit:'KG',purUnit:'KG',supDays:30,purPay:'credit',lowKg:10,minMargin:3,margin:0,marginType:'sale',billType:'',remarks:''};
+const DEFPS={gst:5,units:[{n:'KG',f:1},{n:'Pcs',f:0},{n:'Packet',f:0},{n:'Carton',f:0},{n:'Bag',f:0},{n:'Box',f:0}],saleUnit:'KG',purUnit:'KG',supDays:30,purPay:'credit',minDef:0,minMargin:3,margin:0,marginType:'sale',billType:'',remarks:''};
 const activeId=()=>{try{return NGs().get.call(localStorage,'aarna_projects_active_v1')||LEGACY}catch(e){return LEGACY}};
 const pkey=(id,k)=>id===LEGACY?k:'aarna_project_'+id+'__'+k;
 function getPS(id){id=id||activeId();let o={};try{o=JSON.parse(NGs().get.call(localStorage,pkey(id,'aarna_v15_proj_settings'))||'{}')||{}}catch(e){}const p=Object.assign({},DEFPS,o);if(!Array.isArray(p.units)||!p.units.length)p.units=DEFPS.units;if(!p.units.some(u=>L(u.n)==='kg'))p.units.unshift({n:'KG',f:1});try{const sk=window.aarna16&&aarna16.META().showKg;if(!sk){const alt=p.units.find(u=>L(u.n)!=='kg');if(alt){if(L(p.saleUnit)==='kg')p.saleUnit=alt.n;if(L(p.purUnit)==='kg')p.purUnit=alt.n}}}catch(e){}return p}
@@ -10122,11 +10122,11 @@ function psDialog(id){id=id||activeId();const p=getPS(id);let units=p.units.map(
    sec('fa-percent','Tax and billing',row('Default GST / IGST % for new item rows','<input id="ps-gst" type="number" step="0.01" value="'+p.gst+'">')+row('Default profit margin % for items (0 = off)','<input id="ps-mg" type="number" step="0.1" min="0" value="'+(p.margin||'')+'" placeholder="e.g. 20">')+row('Margin is calculated on','<select id="ps-mt"><option value="sale" '+(p.marginType!=='cost'?'selected':'')+'>Selling price (margin)</option><option value="cost" '+(p.marginType==='cost'?'selected':'')+'>Purchase cost (markup)</option></select>')+row('Default bill type','<select id="ps-bt"><option value="">Keep as is</option><option value="1" '+(p.billType==='1'?'selected':'')+'>1st Bill (Credit)</option><option value="2" '+(p.billType==='2'?'selected':'')+'>2nd Bill (Tax Invoice)</option></select>')+row('Default bill remarks / terms','<textarea id="ps-rem" rows="2">'+E(p.remarks)+'</textarea>'))+
    sec('fa-scale-balanced','Units (shown in bill and purchase rows)','<p class="ps5-note">KG per unit is the default weight of one unit, used to keep stock in KG. Leave 0 to enter it on each row. Pcs and Packet also read sizes such as "200 GM" from the item name.</p>'+units.map((u,i)=>'<div class="ps5-urow"><input class="ps-un" data-i="'+i+'" value="'+E(u.n)+'" placeholder="Unit name"><input class="ps-uf" data-i="'+i+'" type="number" step="0.001" value="'+u.f+'" title="KG per unit" placeholder="KG per unit"><button type="button" data-p="udel" data-i="'+i+'">\u2715</button></div>').join('')+'<button type="button" class="ps5-add" data-p="uadd">+ Add unit</button>'+row('Default unit in bills','<select id="ps-su">'+unitOpts(p.saleUnit)+'</select>')+row('Default unit in purchases','<select id="ps-pu">'+unitOpts(p.purUnit)+'</select>'))+
    sec('fa-truck','Purchases and suppliers',row('Default payment for new purchases','<select id="ps-pp"><option value="credit" '+(p.purPay==='credit'?'selected':'')+'>Credit (pay later)</option><option value="paid" '+(p.purPay==='paid'?'selected':'')+'>Paid at once</option></select>')+row('Supplier credit days (pay-by date)','<input id="ps-sd" type="number" value="'+p.supDays+'">'))+
-   sec('fa-boxes-stacked','Stock and margin',row('Minimum stock level default (units)','<input id="ps-lk" type="number" value="'+p.lowKg+'">')+row('Warn when margin is below (%)','<input id="ps-mm" type="number" step="0.1" value="'+p.minMargin+'">'))+
+   sec('fa-boxes-stacked','Stock and margin',row('Default minimum stock for items that have none (0 = no low-stock alert)','<input id="ps-lk" type="number" step="any" value="'+(p.minDef||0)+'">')+row('Warn when margin is below (%)','<input id="ps-mm" type="number" step="0.1" value="'+p.minMargin+'">'))+
    '</div><div class="ps5-foot"><button type="button" class="ps5-save" data-p="save"><i class="fa-solid fa-check"></i> Save project settings</button><button type="button" data-p="x">Cancel</button></div></div>'}
   const sec=(ic,t,b)=>'<div class="ps5-sec"><h3><i class="fa-solid '+ic+'"></i> '+t+'</h3>'+b+'</div>';
   const row=(l,c)=>'<label class="ps5-row"><span>'+l+'</span>'+c+'</label>';
-  function read(){const g=x=>$(x);if(!g('ps-gst'))return;p.gst=num(g('ps-gst').value);p.billType=g('ps-bt').value;p.remarks=g('ps-rem').value.trim();p.saleUnit=g('ps-su').value;p.purUnit=g('ps-pu').value;p.purPay=g('ps-pp').value;p.supDays=num(g('ps-sd').value);p.lowKg=num(g('ps-lk').value);p.minMargin=num(g('ps-mm').value);if(g('ps-mg')){p.margin=Math.max(0,num(g('ps-mg').value));p.marginType=g('ps-mt').value}
+  function read(){const g=x=>$(x);if(!g('ps-gst'))return;p.gst=num(g('ps-gst').value);p.billType=g('ps-bt').value;p.remarks=g('ps-rem').value.trim();p.saleUnit=g('ps-su').value;p.purUnit=g('ps-pu').value;p.purPay=g('ps-pp').value;p.supDays=num(g('ps-sd').value);p.minDef=Math.max(0,num(g('ps-lk').value));p.minMargin=num(g('ps-mm').value);if(g('ps-mg')){p.margin=Math.max(0,num(g('ps-mg').value));p.marginType=g('ps-mt').value}
     units=[...o.querySelectorAll('.ps-un')].map(i=>({n:i.value.trim(),f:num(o.querySelector('.ps-uf[data-i="'+i.dataset.i+'"]').value)}))}
   draw();document.body.appendChild(o);
   o.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(e.target===o||(b&&b.dataset.p==='x')){o.remove();return}if(!b)return;read();
@@ -10316,7 +10316,7 @@ const dd=(a,b)=>Math.floor((new Date(a)-new Date(b))/864e5);
 const jg=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const js=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){alert('Storage full. Export a backup first.');return false}};
 function toast(m){let e=$('a4-toast');if(!e){e=document.createElement('div');e.id='a4-toast';document.body.appendChild(e)}e.textContent=m;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2400)}
-const PS=()=>window.aarnaPS?window.aarnaPS():{gst:5,units:[{n:'KG',f:1}],saleUnit:'KG',purUnit:'KG',minMargin:3,lowKg:10};
+const PS=()=>window.aarnaPS?window.aarnaPS():{gst:5,units:[{n:'KG',f:1}],saleUnit:'KG',purUnit:'KG',minMargin:3,minDef:0};
 const K={items:'aarna_v16_items',meta:'aarna_v16_meta',plog:'aarna_v16_pricelog',party:'aarna_v16_party'};
 const META=()=>Object.assign({categories:['Spices','Masala','General'],slabs:[0,5,12,18,28],autoPurchase:true,showKg:true},jg(K.meta,{}));
 const setMeta=m=>js(K.meta,m);
@@ -10389,6 +10389,7 @@ let sec6=null;const S6={view:'list',id:null,tab:'overview',q:'',cat:'',hist:'pur
 function shell6(){if(sec6)return;const main=document.querySelector('main');if(!main)return;sec6=document.createElement('section');sec6.id='tab-items';sec6.className='space-y-3 hidden';main.appendChild(sec6);sec6.addEventListener('click',click6);sec6.addEventListener('input',input6);sec6.addEventListener('change',change6)}
 const unitsList=()=>PS().units.map(u=>u.n).filter(n=>META().showKg||L(n)!=='kg');
 const kgOf=(it)=>1;
+window.aarnaLow=n=>{try{const i=findItem(n);return i&&num(i.minStock)>0?num(i.minStock):Math.max(0,num(PS().minDef))}catch(e){return 0}};
 window.aarnaUnit=n=>{try{const i=findItem(n);return i&&i.unit?i.unit:'KG'}catch(e){return 'KG'}};
 const stockIn=(it)=>itemStock(it.name)/kgOf(it);
 function statusOf(it){const st=stockIn(it),min=num(it.minStock);return st<=0?['Out of stock','r']:(min>0&&st<=min)?['Low stock','a']:['In stock','g']}
@@ -10565,13 +10566,13 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.classList)return;i
 async function withSaveFlag(fn){let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=fn()}finally{window.alert=oa}return{saved,r}}
 function genBatch(name,date,extra){const d=String(date||today()).replace(/-/g,'').slice(2),pre='B'+d;let n=0;batchData(name).forEach(b=>{if(b.code.indexOf(pre)===0)n++});return pre+'-'+String(n+1+extra).padStart(2,'0')}
 const ohs=window.handleBillSubmit;
-if(typeof ohs==='function')window.handleBillSubmit=function(e){const rows=[...document.querySelectorAll('#billing-items-tbody tr')],eid=($('bill-edit-id')||{}).value||'',before=getDB(KEY_BILLS).length;if(!newNameGuard(rows,'.item-name')){e.preventDefault();return}partyGuard('bill-cust-name',KEY_CUSTOMERS,'customer');
+if(typeof ohs==='function')window.handleBillSubmit=function(e){const rows=[...document.querySelectorAll('#billing-items-tbody tr')],eid=($('bill-edit-id')||{}).value||'',before=getDB(KEY_BILLS).length;if(!newNameGuard(rows,'.item-name')||!unitGuard(rows,'.item-name','.item-qty-unit')){e.preventDefault();return}partyGuard('bill-cust-name',KEY_CUSTOMERS,'customer');
   const picks=rows.map(tr=>{const n=tr.querySelector('.item-name').value,s=tr.querySelector('.item-batch');let v=s?s.value:'';if(!v&&!eid){const a=availBatches(n)[0];v=a?a.code:''}return v});
   {const warn=[];if(!eid)rows.forEach((tr,i)=>{const n=tr.querySelector('.item-name').value,code=picks[i];if(!code)return;const bb=batchData(n).find(x=>x.code===code);if(!bb)return;const u=tr.querySelector('.item-qty-unit'),f=tr.querySelector('.item-kg-per-unit'),q=num(tr.querySelector('.item-qty').value);if(q>bb.available+1e-9)warn.push(n+' (batch '+code+': '+r3(bb.available)+' left, bill has '+r3(q)+')')});if(warn.length&&!confirm('Alert: stock in the batch is less than the quantity on this bill:\n'+warn.join('\n')+'\nSave anyway?')){e.preventDefault();return}}
   const res=(()=>{let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=ohs.apply(this,arguments)}finally{window.alert=oa}return{saved,r}})();
   try{if(res.saved){const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===picks.length){b.items.forEach((it,i)=>{if(picks[i])it.batch=picks[i];else delete it.batch;delete it.snapCost;delete it.snapGst});snapBill(b);setDB(KEY_BILLS,list)}migrate();try{renderSavedBills&&renderSavedBills()}catch(x){}}}catch(x){console.error(x)}return res.r};
 const ohp=window.handlePurchaseSubmit;
-if(typeof ohp==='function')window.handlePurchaseSubmit=function(e){const rows=[...document.querySelectorAll('#purchase-items-tbody tr')],eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length;if(!newNameGuard(rows,'.pur-item-name')){e.preventDefault();return}partyGuard('pur-supplier',KEY_SUPPLIERS,'supplier');let gen=0;const seen={};
+if(typeof ohp==='function')window.handlePurchaseSubmit=function(e){const rows=[...document.querySelectorAll('#purchase-items-tbody tr')],eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length;if(!newNameGuard(rows,'.pur-item-name')||!unitGuard(rows,'.pur-item-name','.pur-item-unit')){e.preventDefault();return}partyGuard('pur-supplier',KEY_SUPPLIERS,'supplier');let gen=0;const seen={};
   rows.forEach((tr,i)=>{const n=(tr.querySelector('.pur-item-name')||{}).value,b=tr.querySelector('.pur-item-batch');if(n&&b&&!b.value.trim()){const k=L(n);seen[k]=(seen[k]||0);b.value=genBatch(n,($('pur-date')||{}).value,seen[k]);seen[k]++;gen++}});
   if(gen)toast(gen+' batch code(s) created automatically');
   const res=(()=>{let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=ohp.apply(this,arguments)}finally{window.alert=oa}return{saved,r}})();
@@ -10890,6 +10891,9 @@ function globalListDlg(){const o=mdl('Global list - item names','',()=>true,'Don
 /* ---- guard: a NEW item name needs confirmation (typo protection) ---- */
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function similarItems(n){const a=L(n);return getItems().filter(i=>{const b=L(i.name);return b!==a&&(lev(a,b)<=2||(a.length>=6&&(b.includes(a)||a.includes(b))))}).slice(0,3).map(i=>i.name)}
+
+function unitGuard(rows,nameSel,unitSel){const bad=[];rows.forEach(tr=>{const n=(tr.querySelector(nameSel)||{}).value,u=(tr.querySelector(unitSel)||{}).value,it=n&&findItem(n);if(it&&u&&L(it.unit)!==L(u)&&(itemStock(it.name)!==0||batchData(it.name).length))bad.push(it.name+': item is kept in '+it.unit+', this row is '+u)});
+  if(!bad.length)return true;return confirm('Alert: unit differs from the item list unit.\n\n'+bad.join('\n')+'\n\nStock is counted in the item\'s unit, so a different unit here will mix quantities. Change the item\'s unit in Items first, or pick the same unit.\n\nOK = save anyway.  Cancel = go back.')}
 function newNameGuard(rows,sel){const names=[];rows.forEach(tr=>{const el=tr.querySelector(sel),n=el?el.value.trim():'';if(n&&!findItem(n)&&!names.some(x=>L(x)===L(n)))names.push(n)});if(!names.length)return true;
   return confirm('New item name(s) - they will be added to your item list only when you save:\n\n'+names.map(n=>{const s=similarItems(n);return '\u2022 '+n+(s.length?'\n   similar existing: '+s.join(' / '):'')}).join('\n')+'\n\nOK = save and add.  Cancel = go back and correct the spelling.')}
 
