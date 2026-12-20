@@ -4072,7 +4072,7 @@ Email: aarnaenterprises251@gmail.com</div>
 
           const baseTotal = taxableRate * it.qty;
           const igstAmount = baseTotal * (gstPercent / 100);
-          it.total = baseTotal + igstAmount;
+          it.total = baseTotal + igstAmount; it.gstAmount = igstAmount; it.displayTotal = it.total; if (Number(it.qtyDisplay) > 0) it.displayRate = taxableRate * it.qty / Number(it.qtyDisplay);
 
           subtotal += baseTotal;
           totalIgst += igstAmount;
@@ -4082,7 +4082,7 @@ Email: aarnaenterprises251@gmail.com</div>
           const grossRate = it.grossRate || parseFloat((it.rate * (1 + ((it.igst || 5) / 100))).toFixed(2));
           it.rate = grossRate;
           it.igst = 0;
-          it.total = grossRate * it.qty;
+          it.total = grossRate * it.qty; it.gstAmount = 0; it.displayTotal = it.total; if (Number(it.qtyDisplay) > 0) it.displayRate = grossRate * it.qty / Number(it.qtyDisplay);
           subtotal += it.total;
         });
         totalIgst = 0;
@@ -10912,6 +10912,8 @@ function unitFixDlg(){const st=itemLineStats(),us=PS().units.map(u=>u.n);const i
     saveItems(arr);toast6('Units saved: '+changed+' item(s) changed, '+stamped+' old entries updated');render6()},'Save units');
   o.addEventListener('click',e=>{if(e.target.id==='uf-apply-all'){const v=$('uf-all').value;if(v)o.querySelectorAll('.uf-sel').forEach(x=>x.value=v)}
     if(e.target.id==='uf-only'){const v=$('uf-all').value;if(!v){toast6('Choose a unit first','warn');return}const st2=itemLineStats();o.querySelectorAll('.uf-sel').forEach(x=>{const z=st2.get(L(x.dataset.n));if(z&&z.noUnit>0)x.value=v})}})}
+
+function repairBillGst(){const list=getDB(KEY_BILLS);let n=0;list.forEach(b=>{const t2=String(b.type)==='2';(b.items||[]).forEach(it=>{if(it.gstAmount==null||it.gstAmount==='')return;const want=t2?num(it.qty)*num(it.rate)*num(it.igst)/100:0;if(Math.abs(num(it.gstAmount)-want)>0.05){it.gstAmount=r2(want);it.displayTotal=num(it.total);if(num(it.qtyDisplay)>0&&it.displayRate!=null){const dr=num(it.rate)*num(it.qty)/num(it.qtyDisplay);if(Math.abs(num(it.displayRate)-dr)>0.01)it.displayRate=r2(dr*100)/100}n++}})});if(n)setDB(KEY_BILLS,list);return n}
 function newNameGuard(rows,sel){const names=[];rows.forEach(tr=>{const el=tr.querySelector(sel),n=el?el.value.trim():'';if(n&&!findItem(n)&&!names.some(x=>L(x)===L(n)))names.push(n)});if(!names.length)return true;
   return confirm('New item name(s) - they will be added to your item list only when you save:\n\n'+names.map(n=>{const s=similarItems(n);return '\u2022 '+n+(s.length?'\n   similar existing: '+s.join(' / '):'')}).join('\n')+'\n\nOK = save and add.  Cancel = go back and correct the spelling.')}
 
@@ -10951,7 +10953,7 @@ function unitsMigrate(){if(jg('aarna_v22_units',false))return;
   setDB(KEY_PURCHASES,P);setDB(KEY_BILLS,B);setDB(KEY_RETURNS,RT);setDB(KEY_STOCK_ADJUSTMENTS,AD);saveItems(items);js('aarna_v22_units',true)}
 
 window.openItem=function(name){const it=findItem(name);if(it){S6.view='detail';S6.id=it.id;S6.tab='overview'}switchTab('items')};
-function boot6(){shell6();removeGlobal();try{unitsMigrate()}catch(e){console.error('unitsMigrate',e)}migrate();try{syncUnitsFromEntries()}catch(e){console.error(e)}try{freezeOldBills()}catch(e){console.error(e)}retSetup();expSetup();
+function boot6(){shell6();removeGlobal();try{unitsMigrate()}catch(e){console.error('unitsMigrate',e)}migrate();try{syncUnitsFromEntries()}catch(e){console.error(e)}try{repairBillGst()}catch(e){console.error(e)}try{freezeOldBills()}catch(e){console.error(e)}retSetup();expSetup();
   ['customers-tbody','suppliers-tbody'].forEach(id=>{const tb=$(id);if(tb)new MutationObserver(()=>{clearTimeout(boot6['t'+id]);boot6['t'+id]=setTimeout(partyButtons,60)}).observe(tb,{childList:true})});partyButtons();
   const bl=$('tab-billsList');if(bl)new MutationObserver(m=>{if(m.every(x=>x.target.id==='bp6-total'||(x.target.closest&&x.target.closest('#bp6-total'))||(x.target.classList&&x.target.classList.contains('bp6-b6'))))return;clearTimeout(boot6.bl);boot6.bl=setTimeout(decorateBills,120)}).observe(bl,{childList:true,subtree:true});
   const rt=$('returns-tbody');if(rt)new MutationObserver(()=>{clearTimeout(boot6.rt);boot6.rt=setTimeout(retDecorate,60)}).observe(rt,{childList:true});
@@ -11050,6 +11052,8 @@ function boot(){const s=$('ui6-switch');if(s)s.remove();try{onUI(ui5.get())}catc
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
 </script><style id="aarna-v21-style">
+.it6-savebar{position:static!important;bottom:auto!important;box-shadow:none!important;background:transparent!important;border:0!important;backdrop-filter:none!important;padding:6px 0 14px!important;margin-top:4px}
+
 .ps-uf{display:none!important}
 
 .u5-fac{display:none!important}
