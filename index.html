@@ -6435,8 +6435,7 @@ Email: aarnaenterprises251@gmail.com</div>
   // Re-render saved bills separated into Pending Bills (above) and Completed Bills (below).
   window.renderSavedBills=function(){
     if(typeof aarnaRefreshInvoiceBalances==='function')aarnaRefreshInvoiceBalances();
-    const bills=Array.isArray(getDB(KEY_BILLS))?getDB(KEY_BILLS):[];
-    const pendingTbody=document.getElementById('saved-bills-tbody');
+    const allBillsX=Array.isArray(getDB(KEY_BILLS))?getDB(KEY_BILLS):[]; const bills=allBillsX.filter(b=>window.aarnaBillMatch?aarnaBillMatch(b,'bills'):true); const pendingTbody=document.getElementById('saved-bills-tbody');
     const completedTbody=document.getElementById('completed-bills-tbody');
     const count=document.getElementById('bills-total-count');
     const pendingCountEl=document.getElementById('pending-bills-count');
@@ -6450,7 +6449,7 @@ Email: aarnaenterprises251@gmail.com</div>
       if(complete)completedBills.push(b);else pendingBills.push(b);
     });
 
-    if(count)count.textContent=`${bills.length} Bills (${pendingBills.length} Pending · ${completedBills.length} Completed)`;
+    if(count)count.textContent=`${bills.length}${bills.length!==allBillsX.length?' of '+allBillsX.length:''} Bills (${pendingBills.length} Pending · ${completedBills.length} Completed)`;
     if(pendingCountEl)pendingCountEl.textContent=`${pendingBills.length} Pending`;
     if(completedCountEl)completedCountEl.textContent=`${completedBills.length} Completed`;
     const totalDue=pendingBills.reduce((s,b)=>s+(Number(b.pendingAmount)||0),0);
@@ -8928,14 +8927,12 @@ Email: aarnaenterprises251@gmail.com</div>
           const u=unit?.value||'KG',kg=u==='KG'?1:num(factor?.value);
           if(u!=='KG'&&kg<=0){if(factor)factor.style.borderColor='#dc2626';continue;}
           if(factor)factor.style.borderColor='#cbd5e1';
-          const qv=num(q.value),rv=num(rate.value);
-          restore.push({q,rate,qv,rv,kg,u,tr});
-          q.value=String(qv*kg);rate.value=String(rv/kg);
+          if(kg===1)continue; const qs=q.value,rs=rate.value,qv=num(q.value),rv=num(rate.value); restore.push({q,rate,qs,rs}); q.value=String(qv*kg);rate.value=String(rv/kg);
         }
       }
       try{originalCalc();}
       finally{
-        restore.forEach(x=>{x.q.value=String(x.qv);x.rate.value=String(x.rv);});
+        restore.forEach(x=>{x.q.value=x.qs;x.rate.value=x.rs;});
       }
       if(is2){
         rows.forEach(tr=>{
@@ -11350,11 +11347,12 @@ function gstTbl(p){const Ls=p.lines;if(!Ls.length)return '';const sum=k=>Ls.redu
 
 /* ---- one smart search box for bills (name, invoice, mobile, item, amount, date, status ...) ---- */
 const _bq={bills:'',sales:''};
-function billHay(b){const tot=num(getBillActualSaleTotal(b)),rec=num(b.receivedAmount),pen=num(b.pendingAmount);const st=[];st.push(pen<=0.5?'paid fully paid':rec>0?'partial part paid':'unpaid credit pending payment');st.push(b.delivered?'delivered':'delivery pending not delivered');st.push(String(b.type)==='1'?'1st first bill credit booking':'2nd second bill tax invoice gst final');
+function billHay(b){const tot=num(getBillActualSaleTotal(b)),rec=num(b.receivedAmount),pen=num(b.pendingAmount);const st=[];
   const amt=[tot,rec,pen].map(v=>[String(Math.round(v)),v.toFixed(2),String(v)]).flat().join(' ');
-  return L([b.invoiceNo,b.customerName,b.customerId,b.customerPhone,b.customerAddress,b.customerGstin,b.date,b.remarks,(b.items||[]).map(i=>i.name+' '+(i.batch||'')).join(' '),amt,st.join(' ')].join(' | '))}
-window.aarnaBillMatch=function(b,which){const q=_bq[which]||'';if(!q.trim())return true;const hay=billHay(b),tot=num(getBillActualSaleTotal(b));
-  return q.toLowerCase().split(/[\s,]+/).filter(Boolean).every(tk=>{let m=tk.match(/^(>=|<=|>|<)(\d+(?:\.\d+)?)$/);if(m){const v=+m[2];return m[1]==='>'?tot>v:m[1]==='<'?tot<v:m[1]==='>='?tot>=v:tot<=v}m=tk.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);if(m)tk=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return hay.indexOf(tk)>-1})};
+  return L([b.invoiceNo,b.customerName,b.customerId,b.customerPhone,b.customerAddress,b.customerGstin,b.date,b.remarks,(b.items||[]).map(i=>i.name+' '+(i.batch||'')+' '+num(i.rate)+' '+num(i.qty)).join(' '),amt,st.join(' ')].join(' | '))}
+window.aarnaBillMatch=function(b,which){const q=_bq[which]||'';if(!q.trim())return true;const hay=billHay(b),tot=num(getBillActualSaleTotal(b)),rec=num(b.receivedAmount),pen=num(b.pendingAmount);
+  const WORD={paid:()=>pen<=0.5,unpaid:()=>rec<=0&&pen>0.5,partial:()=>rec>0&&pen>0.5,pending:()=>pen>0.5,due:()=>pen>0.5,delivered:()=>!!b.delivered,undelivered:()=>!b.delivered,notdelivered:()=>!b.delivered,'1st':()=>String(b.type)==='1',first:()=>String(b.type)==='1',credit:()=>String(b.type)==='1','2nd':()=>String(b.type)==='2',second:()=>String(b.type)==='2',tax:()=>String(b.type)==='2'};
+  return q.toLowerCase().split(/[\s,]+/).filter(Boolean).every(tk=>{if(WORD[tk])return WORD[tk]();let m=tk.match(/^(>=|<=|>|<)(\d+(?:\.\d+)?)$/);if(m){const v=+m[2];return m[1]==='>'?tot>v:m[1]==='<'?tot<v:m[1]==='>='?tot>=v:tot<=v}m=tk.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);if(m)tk=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return hay.indexOf(tk)>-1})};
 function injectBillSearch(){const mk=(id,which,anchor,rerender)=>{if(!anchor||$(id))return;const d=document.createElement('div');d.className='bq33';d.innerHTML='<i class="fa-solid fa-magnifying-glass"></i><input id="'+id+'" type="search" autocomplete="off" placeholder="Search bills: name, invoice no, mobile, item, batch, amount (>5000), date, paid / unpaid / delivered...">';anchor.parentNode.insertBefore(d,anchor);const inp=d.querySelector('input');let t=null;inp.addEventListener('input',()=>{_bq[which]=inp.value;clearTimeout(t);t=setTimeout(rerender,150)})};
   const bt=$('saved-bills-tbody');mk('bill-q-bills','bills',bt&&(bt.closest('.overflow-x-auto')||bt.closest('table')),()=>renderSavedBills());
   const sf=$('sales-f-cust');mk('bill-q-sales','sales',sf&&sf.closest('.grid'),()=>renderSalesTable())}
@@ -11582,4 +11580,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  #it6-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 }
 </style>
+<script id="aarna-v36-numfix">(function(){'use strict';
+const SEL='input[type=number]';
+function conv(el){if(!el||el.__nf||el.type!=='number')return;el.__nf=1;const v=el.value;el.type='text';el.setAttribute('inputmode','decimal');el.setAttribute('autocomplete','off');el.value=v;el.classList.add('nf27')}
+function scan(root){if(root.querySelectorAll)root.querySelectorAll(SEL).forEach(conv)}
+function clean(el){const v=el.value;let t=v.replace(/[^0-9.\-]/g,'');const i=t.indexOf('.');if(i>-1)t=t.slice(0,i+1)+t.slice(i+1).replace(/\./g,'');t=t.replace(/(?!^)-/g,'');if(t!==v){let p=el.selectionStart;p=(p==null?t.length:Math.max(0,p-(v.length-t.length)));el.value=t;try{el.setSelectionRange(p,p)}catch(x){}}}
+document.addEventListener('input',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('nf27'))clean(el)},true);
+document.addEventListener('focusin',e=>{if(e.target&&e.target.tagName==='INPUT')conv(e.target)},true);
+new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches&&n.matches(SEL))conv(n);scan(n)}}))}).observe(document.documentElement,{childList:true,subtree:true});
+function boot(){scan(document)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();</script>
 </body></html>
