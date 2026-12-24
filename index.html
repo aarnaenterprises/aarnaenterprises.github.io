@@ -2392,10 +2392,7 @@ window.aarnaMergeRegistry = function (localRaw, incomingRaw) {
                 <th class="p-2 border border-slate-200 whitespace-nowrap">Inv No</th>
                 <th class="p-2 border border-slate-200 min-w-[340px] sm:min-w-[440px]">Items (Qty @ Rate)</th>
                 <th class="p-2 border border-slate-200 text-right whitespace-nowrap">Sale Total (₹)</th>
-                <th class="p-2 border border-slate-200 text-center whitespace-nowrap">Action</th>
-              </tr>
-            </thead>
-            <tbody id="sales-tbody"><tr class="border-b border-slate-200 hover:bg-slate-50 transition">
+                <th class="p-2 border border-slate-200 text-center whitespace-nowrap">Delivery</th> <th class="p-2 border border-slate-200 text-center whitespace-nowrap">Action</th> </tr> </thead> <tbody id="sales-tbody"><tr class="border-b border-slate-200 hover:bg-slate-50 transition">
             <td class="p-2 border border-slate-200 whitespace-nowrap">2026-11-17</td>
             <td class="p-2 border border-slate-200 font-medium text-slate-800 whitespace-nowrap">OM Kiran</td>
             <td class="p-2 border border-slate-200 font-bold text-indigo-700 whitespace-nowrap">26-27/1005</td>
@@ -2450,7 +2447,7 @@ window.aarnaMergeRegistry = function (localRaw, incomingRaw) {
               <tr class="bg-indigo-50 font-bold">
                 <td colspan="4" class="p-2 border border-slate-200 text-right uppercase">Total Fresh Sales:</td>
                 <td class="p-2 border border-slate-200 text-right text-indigo-700 font-extrabold tabular-nums" id="sales-filtered-total-disp">₹122619.70</td>
-                <td class="p-2 border border-slate-200"></td>
+                <td class="p-2 border border-slate-200"></td> <td class="p-2 border border-slate-200"></td>
               </tr>
             </tfoot>
           </table>
@@ -4548,7 +4545,7 @@ Email: aarnaenterprises251@gmail.com</div>
     }
 
     function renderSalesTable() {
-      const bills = getDB(KEY_BILLS);
+      if(window.aarnaAutoDeliver)aarnaAutoDeliver(); const bills = getDB(KEY_BILLS);
       const fCust = (document.getElementById('sales-f-cust').value || '').toLowerCase();
       const fInv = (document.getElementById('sales-f-inv').value || '').toLowerCase();
       const fItem = (document.getElementById('sales-f-item').value || '').toLowerCase();
@@ -4556,6 +4553,7 @@ Email: aarnaenterprises251@gmail.com</div>
 
       const tbody = document.getElementById('sales-tbody');
       if (!tbody) return;
+      if(window.aarnaAutoDeliver)aarnaAutoDeliver();
       tbody.innerHTML = '';
       let filteredTotal = 0;
 
@@ -4564,11 +4562,11 @@ Email: aarnaenterprises251@gmail.com</div>
         const matchInv = (b.invoiceNo || '').toLowerCase().includes(fInv);
         const matchDate = fDate ? b.date === fDate : true;
         const matchItem = fItem ? (b.items || []).some(it => (it.name || '').toLowerCase().includes(fItem)) : true;
-        return matchCust && matchInv && matchDate && matchItem;
+        return matchCust && matchInv && matchDate && matchItem && (window.aarnaDelFilter?aarnaDelFilter(b):true);
       });
 
       if(filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center p-3 text-slate-400">No records found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center p-3 text-slate-400">No records found.</td></tr>';
       } else {
         filtered.forEach(b => {
           const saleVal = getBillActualSaleTotal(b);
@@ -4582,8 +4580,8 @@ Email: aarnaenterprises251@gmail.com</div>
             <td class="p-2 border border-slate-200 font-bold text-indigo-700 whitespace-nowrap">${b.invoiceNo}</td>
             <td class="p-2 border border-slate-200 text-slate-700 font-medium min-w-[340px] sm:min-w-[440px] whitespace-normal leading-relaxed">${itemsDesc}</td>
             <td class="p-2 border border-slate-200 text-right font-bold tabular-nums whitespace-nowrap">₹${saleVal.toFixed(2)}</td>
-            <td class="p-2 border border-slate-200 text-center space-x-1.5 whitespace-nowrap">
-              <button onclick="editBill('${b.id}')" class="text-amber-600 hover:text-amber-800 font-semibold"><i class="fa fa-edit"></i></button>
+            ${window.aarnaDelCell?aarnaDelCell(b):''}<td class="p-2 border border-slate-200 text-center space-x-1.5 whitespace-nowrap">
+              <button onclick="previewBillModal('${b.id}')" title="View" class="text-blue-600 hover:text-blue-800 font-semibold"><i class="fa fa-eye"></i></button> <button onclick="editBill('${b.id}')" title="Edit" class="text-amber-600 hover:text-amber-800 font-semibold"><i class="fa fa-edit"></i></button>
               <button onclick="deleteBill('${b.id}')" class="text-rose-600 hover:text-rose-800 font-semibold"><i class="fa fa-trash"></i></button>
             </td>
           `;
@@ -6555,8 +6553,7 @@ Email: aarnaenterprises251@gmail.com</div>
     saleReturns.forEach(r=>{const key=String(r.item||'').trim().toLowerCase();if(key)soldByItem.set(key,Math.max(0,(soldByItem.get(key)||0)-qty(r.qty)));});
     let cogs=0,uncostedQty=0;const costRows=[];
     soldByItem.forEach((sold,key)=>{const rec=stockCost.get(key),unit=rec&&rec.qty>0?rec.cost/rec.qty:0,used=sold*unit;if(!unit&&sold>0)uncostedQty+=sold;cogs+=used;costRows.push({name:rec?.name||key,qty:sold,unit,cost:used});});
-    const grossProfit=netSales-cogs;
-    const netProfit=grossProfit-expenseTotal-purchaseReturnLoss;
+    const grossProfit=netSales-cogs; const netProfit=grossProfit-expenseTotal-purchaseReturnLoss;
     const fmt=v=>money(v);
     const safe=v=>escapeHTML(String(v??''));
     const stat=(label,value,cls='')=>`<div class="border rounded-lg p-3 bg-white"><div class="text-[10px] uppercase font-bold text-slate-500">${label}</div><div class="font-black text-base mt-1 ${cls}">${fmt(value)}</div></div>`;
@@ -6935,7 +6932,7 @@ Email: aarnaenterprises251@gmail.com</div>
   }
   Storage.prototype.getItem = function (key) { return nativeGet.call(this, scopedKey(key)); };
   Storage.prototype.setItem = function (key, value) { return nativeSet.call(this, scopedKey(key), value); };
-  Storage.prototype.removeItem = function (key) { return nativeRemove.call(this, scopedKey(key)); };
+  Storage.prototype.removeItem = function (key) { return nativeRemove.call(this, scopedKey(key)); }; window.__aarnaWithProject = function (pid, fn) { const prev = activeId; if (!pid || pid === prev) return fn(); activeId = pid; try { return fn(); } finally { activeId = prev; } };
 
   function readProjectArray(projectId, key) {
     try {
@@ -8173,8 +8170,7 @@ Email: aarnaenterprises251@gmail.com</div>
   const QUICK = [
     ['New Bill', 'fa-file-invoice', '#4f46e5', () => Act.newBill()], ['Receive Payment', 'fa-indian-rupee-sign', '#059669', () => Act.receive()],
     ['New Purchase', 'fa-truck-loading', '#2563eb', () => Act.purchase()], ['Add Expense', 'fa-wallet', '#e11d48', () => Act.expense()],
-    ['Payment Reminder', 'fa-bell', '#d97706', () => Act.reminder()], ['Day Book', 'fa-book', '#475569', () => dayBook(isoLocal())]
-  ];
+    ['Payment Reminder', 'fa-bell', '#d97706', () => Act.reminder()], ['Day Book', 'fa-book', '#475569', () => dayBook(isoLocal())], ['Customer Details', 'fa-address-book', '#0d9488', () => switchTab('custdetails')] ];
   function buildChrome() {
     ['ap-bottom', 'ap-fab', 'ap-quick', 'ap-quick-scrim', 'ap-search-btn', 'ap-side-tools'].forEach(id => $('#' + id)?.remove());
     const add = html => { const t = document.createElement('div'); t.innerHTML = html.trim(); const el = t.firstChild; el.dataset.aarnaPlus = '1'; document.body.appendChild(el); return el; };
@@ -8187,11 +8183,11 @@ Email: aarnaenterprises251@gmail.com</div>
       <button data-t="billsList"><i class="fa fa-receipt"></i>Bills</button>
       <button class="plus" data-t="+" aria-label="Quick add"><i class="fa fa-plus"></i>Add</button>
       <button data-t="insights"><i class="fa fa-chart-simple"></i>Insights</button>
-      <button data-t="search"><i class="fa fa-magnifying-glass"></i>Search</button></div></nav>`);
+      <button data-t="customers"><i class="fa fa-address-book"></i>Customers</button></div></nav>`);
     bar.querySelectorAll('button').forEach(b => b.onclick = () => {
       const t = b.dataset.t;
       if (t === '+') return quick();
-      if (t === 'search') return palette();
+      if (t === 'customers') { switchTab('custdetails'); return; } if (t === 'search') return palette();
       if (t === 'insights') return AarnaPlus.insights();
       Act.tab(t);
     });
@@ -8315,7 +8311,7 @@ Email: aarnaenterprises251@gmail.com</div>
       <button data-t="billsList"><i class="fa fa-receipt"></i>Bills</button>
       <button class="plus" data-t="+" aria-label="Quick add"><i class="fa fa-plus"></i>Add</button>
       <button data-t="insights"><i class="fa fa-chart-simple"></i>Insights</button>
-      <button data-t="search"><i class="fa fa-magnifying-glass"></i>Search</button></div></nav>
+      <button data-t="customers"><i class="fa fa-address-book"></i>Customers</button></div></nav>
 
 <!-- Aarna Enterprises Advanced Business & Final Tax Invoice Enhancements -->
 <style id="aarna-advanced-enhancements">
@@ -8406,8 +8402,8 @@ Email: aarnaenterprises251@gmail.com</div>
       if(b.currentBillTotal!=null) return Math.max(0,num(b.currentBillTotal));
       return Math.max(0,raw-discount+round);
     }
-    const grossSales=sum(periodBills,billRevenue);
-    const salesReturnInvoice=sum(saleReturns,r=>num(r.invoiceLineTotal)||qn(r.qty)*num(r.originalRate));
+    let grossSales=sum(periodBills,billRevenue); const INV=(window.aarnaInvoiceBasis?window.aarnaInvoiceBasis(data,from,to,basis):null); if(INV)grossSales=INV.grossSales;
+    let salesReturnInvoice=sum(saleReturns,r=>num(r.invoiceLineTotal)||qn(r.qty)*num(r.originalRate)); if(INV)salesReturnInvoice=INV.salesReturnInvoice;
     const salesReturnCash=sum(saleReturns,r=>num(r.returnValue)||qn(r.qty)*num(r.returnRate));
     const netSales=grossSales-salesReturnInvoice;
     const grossPurchases=sum(periodPurchases,p=>num(p.grandTotal));
@@ -8454,7 +8450,7 @@ Email: aarnaenterprises251@gmail.com</div>
     events.sort((a,b)=>String(a.date).localeCompare(String(b.date)) || a.order-b.order);
 
     const stock=new Map(), product=new Map();
-    let cogs=0, uncostedQty=0, unvaluedOpeningQty=0, salesReturnCogs=0;
+    let writeOff=0, cogs=0, uncostedQty=0, unvaluedOpeningQty=0, salesReturnCogs=0;
     const getStock=k=>stock.get(k)||{name:k,qty:0,cost:0};
     const getProduct=(k,name)=>{let x=product.get(k);if(!x){x={name:name||k,qtySold:0,sales:0,returnSales:0,cogs:0,returnQty:0};product.set(k,x);}return x;};
     events.forEach(ev=>{
@@ -8469,10 +8465,7 @@ Email: aarnaenterprises251@gmail.com</div>
           const value=ev.totalValue>0?ev.totalValue:(ev.unitCost>0?ev.qty*ev.unitCost:0);
           s.qty+=ev.qty;s.cost+=value;
           if(value<=0)unvaluedOpeningQty+=ev.qty;
-        }else if(ev.qty<0){
-          const remove=Math.min(Math.abs(ev.qty),Math.max(0,s.qty));
-          s.qty-=remove;s.cost=Math.max(0,s.cost-remove*avg);
-        }
+        }else if(ev.qty<0){ const remove=Math.min(Math.abs(ev.qty),Math.max(0,s.qty)); if(period(ev.date)){writeOff+=remove*avg;const mw=monthRow(ev.date);mw.writeOff=(mw.writeOff||0)+remove*avg;} s.qty-=remove;s.cost=Math.max(0,s.cost-remove*avg); }
         s.name=ev.name||s.name;
       }else if(ev.type==='sale'){
         const p=getProduct(ev.key,ev.name);
@@ -8499,8 +8492,7 @@ Email: aarnaenterprises251@gmail.com</div>
       stock.set(ev.key,s);
     });
     // Sale returns reverse their original revenue on the date they are recorded.
-    const grossProfit=netSales-cogs;
-    const netProfit=grossProfit-expenseTotal-purchaseReturnLoss;
+    if(INV)cogs=INV.cogs; const gstInSales=INV?INV.gstInSales:0; const grossProfit=netSales-gstInSales-cogs; const netProfit=grossProfit-expenseTotal-purchaseReturnLoss-writeOff;
     const stockRows=[...stock.values()].map(s=>({name:s.name,qty:s.qty,unitCost:s.qty>0?s.cost/s.qty:0,value:Math.max(0,s.cost)}));
     const stockValue=sum(stockRows,r=>r.value);
     const stockQty= sum(stockRows,r=>r.qty);
@@ -8525,23 +8517,22 @@ Email: aarnaenterprises251@gmail.com</div>
       const refund=num(r.returnValue)||qn(r.qty)*num(r.returnRate);
       monthRow(r.date).purchaseReturnLoss+=Math.max(0,original-refund);
     });
-    const products=[...product.values()].map(p=>{
+    let products=[...product.values()].map(p=>{
       const net=p.sales-p.returnSales, cost=Math.max(0,p.cogs), profit=net-cost;
       return {...p,netSales:net,profit,margin:net?profit/net*100:0};
-    }).sort((a,b)=>b.profit-a.profit);
-    const warnings=[];
+    }).sort((a,b)=>b.profit-a.profit); if(INV){products=INV.products;monthlyMap.forEach(m=>{m.sales=0;m.salesReturns=0;m.cogs=0;m.gstIn=0});Object.keys(INV.months).forEach(k=>{const m=monthRow(k+'-01'),x=INV.months[k];m.sales=x.sales;m.salesReturns=x.salesReturns;m.cogs=x.cogs;m.gstIn=x.gstIn})} const warnings=[];
     if(uncostedQty>0)warnings.push(uncostedQty.toFixed(3)+' units sold without available recorded cost.');
     if(unvaluedOpeningQty>0)warnings.push(unvaluedOpeningQty.toFixed(3)+' units of opening/add stock has no cost value. Add its cost in Stock Adjustment for reliable profit.');
     if(stockRows.some(x=>x.qty<-.001))warnings.push('Negative stock movement exists; review Stock Movement Audit.');
     return {
       grossSales,salesReturnInvoice,salesReturnCash,netSales,grossPurchases,purchaseReturnCost,purchaseReturnCash,netPurchases,
-      purchaseReturnLoss,expenseTotal,paymentsReceived,cogs,grossProfit,netProfit,profitMargin:netSales?netProfit/netSales*100:0,
+      purchaseReturnLoss,expenseTotal,paymentsReceived,cogs,grossProfit,netProfit,writeOff,gstInSales,invoiceBased:!!INV,profitMargin:netSales?netProfit/netSales*100:0,
       customerOutstanding,stockValue,stockQty,uncostedQty,unvaluedOpeningQty,products,stockRows,
       customers:[...customerMap.values()].sort((a,b)=>b.outstanding-a.outstanding),
       suppliers:[...supplierMap.values()].sort((a,b)=>b.purchases-a.purchases),
       expensesByType:[...expenseMap.entries()].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value),
       counts:{bills:periodBills.length,purchases:periodPurchases.length,expenses:periodExpenses.length,returns:periodReturns.length,payments:periodPayments.length},
-      monthly:[...monthlyMap.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(m=>({...m,netSales:m.sales-m.salesReturns,profit:m.sales-m.salesReturns-m.cogs-m.expenses-m.purchaseReturnLoss})),
+      monthly:[...monthlyMap.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(m=>({...m,netSales:m.sales-m.salesReturns,profit:m.sales-m.salesReturns-(m.gstIn||0)-m.cogs-m.expenses-m.purchaseReturnLoss-(m.writeOff||0)})),
       warnings,from,to,basis
     };
   }
@@ -8679,12 +8670,12 @@ Email: aarnaenterprises251@gmail.com</div>
         <div class="flex justify-between"><span>Gross Sales</span><b>${fmt(r.grossSales)}</b></div>
         <div class="flex justify-between"><span>Less: Sales Returns (original invoice value)</span><b>${fmt(r.salesReturnInvoice)}</b></div>
         <div class="flex justify-between border-t pt-2"><b>Net Sales</b><b>${fmt(r.netSales)}</b></div>
-        <div class="flex justify-between"><span>Less: Cost of Goods Sold (moving weighted-average)</span><b>${fmt(r.cogs)}</b></div>
+        ${r.gstInSales>0?`<div class="flex justify-between"><span>Less: GST included in sales (goes to government, not profit)</span><b>${fmt(r.gstInSales)}</b></div>`:''} <div class="flex justify-between"><span>Less: Cost of Goods Sold (${r.invoiceBased?'purchase cost of the batches sold, without GST':'moving weighted-average'})</span><b>${fmt(r.cogs)}</b></div>
         <div class="flex justify-between border-t pt-2"><b>Gross Profit / (Loss)</b><b class="${r.grossProfit>=0?'text-emerald-700':'text-rose-700'}">${fmt(r.grossProfit)}</b></div>
         <div class="flex justify-between"><span>Less: Business Expenses</span><b>${fmt(r.expenseTotal)}</b></div>
-        <div class="flex justify-between"><span>Less: Purchase Return Loss</span><b>${fmt(r.purchaseReturnLoss)}</b></div>
+        <div class="flex justify-between"><span>Less: Purchase Return Loss</span><b>${fmt(r.purchaseReturnLoss)}</b></div> ${r.writeOff>0?`<div class="flex justify-between"><span>Less: Stock write-off / damage loss</span><b>${fmt(r.writeOff)}</b></div>`:''}
         <div class="flex justify-between border-t-2 border-slate-400 pt-2 text-base"><strong>NET PROFIT / (LOSS)</strong><strong class="${r.netProfit>=0?'text-emerald-700':'text-rose-700'}">${fmt(r.netProfit)}</strong></div>
-        <p class="text-[10px] text-slate-500">Purchase totals are shown for reference; purchases are not deducted again from profit. Unsold stock remains inventory. Customer collections and outstanding balances are separate from profit.</p>
+        <p class="text-[10px] text-slate-500">Gross profit equals the total of your invoice profits (same figure as the profit panel on each invoice). Purchase totals are shown for reference; purchases are not deducted again from profit. Unsold stock remains inventory. Customer collections and outstanding balances are separate from profit.</p>
       </div></section>
       <section class="aarna-report-section"><h3>Monthly Sales &amp; Profit Trend</h3><div class="aarna-report-inner">${table(['Month','Net Sales','COGS','Expenses','Purchase Return Loss','Net Profit'],r.monthly.map(m=>`<tr><td><b>${esc(m.month)}</b></td><td class="num">${fmt(m.netSales)}</td><td class="num">${fmt(m.cogs)}</td><td class="num">${fmt(m.expenses)}</td><td class="num">${fmt(m.purchaseReturnLoss)}</td><td class="num"><b>${fmt(m.profit)}</b></td></tr>`),'No monthly activity in this period.')}</div></section>
       <section class="aarna-report-section"><h3>Product-wise Profitability</h3><div class="aarna-report-inner">${table(['Product','Net Sold Qty','Net Sales','COGS','Profit','Margin'],productRows,'No item sales in this period.')}</div></section>
@@ -8756,7 +8747,7 @@ Email: aarnaenterprises251@gmail.com</div>
     const registry=(()=>{try{return JSON.parse(window.__aarnaNativeStorage.get.call(localStorage,'aarna_projects_registry_v1')||'{}');}catch(e){return {};}})();
     const projects=arr(registry.projects);const rows=[['Project','Gross Sales','Sales Returns','Net Sales','Purchases','COGS','Expenses','Net Profit','Outstanding','Stock Value']];
     projects.forEach(p=>{
-      const d={bills:rawProjectArray(p.id,KEY.bills),purchases:rawProjectArray(p.id,KEY.purchases),returns:rawProjectArray(p.id,KEY.returns),expenses:rawProjectArray(p.id,KEY.expenses),payments:rawProjectArray(p.id,KEY.payments),adjustments:rawProjectArray(p.id,KEY.adjustments)};
+      const d={__pid:p.id,bills:rawProjectArray(p.id,KEY.bills),purchases:rawProjectArray(p.id,KEY.purchases),returns:rawProjectArray(p.id,KEY.returns),expenses:rawProjectArray(p.id,KEY.expenses),payments:rawProjectArray(p.id,KEY.payments),adjustments:rawProjectArray(p.id,KEY.adjustments)};
       const r=calculateReport(d,overallState.from,overallState.to,overallState.basis);
       rows.push([p.name,r.grossSales,r.salesReturnInvoice,r.netSales,r.grossPurchases,r.cogs,r.expenseTotal,r.netProfit,r.customerOutstanding,r.stockValue]);
     });
@@ -8768,7 +8759,7 @@ Email: aarnaenterprises251@gmail.com</div>
     let registry={};try{registry=JSON.parse(window.__aarnaNativeStorage.get.call(localStorage,'aarna_projects_registry_v1')||'{}');}catch(e){}
     const projects=arr(registry.projects),rows=[['Project','Net Sales','Net Purchases','COGS','Expenses','Net Profit','Outstanding','Stock Value']];
     projects.forEach(p=>{
-      const d={bills:rawProjectArray(p.id,KEY.bills),purchases:rawProjectArray(p.id,KEY.purchases),returns:rawProjectArray(p.id,KEY.returns),expenses:rawProjectArray(p.id,KEY.expenses),payments:rawProjectArray(p.id,KEY.payments),adjustments:rawProjectArray(p.id,KEY.adjustments)};
+      const d={__pid:p.id,bills:rawProjectArray(p.id,KEY.bills),purchases:rawProjectArray(p.id,KEY.purchases),returns:rawProjectArray(p.id,KEY.returns),expenses:rawProjectArray(p.id,KEY.expenses),payments:rawProjectArray(p.id,KEY.payments),adjustments:rawProjectArray(p.id,KEY.adjustments)};
       const r=calculateReport(d,overallState.from,overallState.to,overallState.basis);
       rows.push([p.name,r.netSales,r.netPurchases,r.cogs,r.expenseTotal,r.netProfit,r.customerOutstanding,r.stockValue]);
     });
@@ -8781,7 +8772,7 @@ Email: aarnaenterprises251@gmail.com</div>
     let registry={};try{registry=JSON.parse(window.__aarnaNativeStorage.get.call(localStorage,'aarna_projects_registry_v1')||'{}');}catch(e){}
     const projects=arr(registry.projects);
     const rows=projects.map(p=>{
-      const d={bills:rawProjectArray(p.id,KEY.bills),purchases:rawProjectArray(p.id,KEY.purchases),returns:rawProjectArray(p.id,KEY.returns),expenses:rawProjectArray(p.id,KEY.expenses),payments:rawProjectArray(p.id,KEY.payments),adjustments:rawProjectArray(p.id,KEY.adjustments)};
+      const d={__pid:p.id,bills:rawProjectArray(p.id,KEY.bills),purchases:rawProjectArray(p.id,KEY.purchases),returns:rawProjectArray(p.id,KEY.returns),expenses:rawProjectArray(p.id,KEY.expenses),payments:rawProjectArray(p.id,KEY.payments),adjustments:rawProjectArray(p.id,KEY.adjustments)};
       return {project:p,report:calculateReport(d,overallState.from,overallState.to,overallState.basis)};
     });
     const total=rows.reduce((a,x)=>{
@@ -9777,7 +9768,7 @@ function shell(){if(sec)return;const main=document.querySelector('main');if(!mai
   sec.addEventListener('click',onClick);sec.addEventListener('change',onChange);sec.addEventListener('input',onInput)}
 function frame(title,sub){return '<div class="bi5"><div class="bi5-hero"><h2><i class="fa-solid fa-rocket"></i> Business Pro</h2><p>'+E(sub)+'</p><div class="bi5-chips">'+TABS.map(t=>'<button class="bi5-chip '+(t[0]===cur?'on':'')+'" data-act="tab" data-v="'+t[0]+'"><i class="fa-solid '+t[1]+'"></i> '+t[2]+'</button>').join('')+'</div></div><div id="pro5-body" style="margin-top:10px"></div></div>'}
 function render(){shell();if(!sec)return;const m={collect:rCollect,prices:rPrices,stock:rStock,money:rMoney,reports:rReports,tools:rTools};
-  sec.innerHTML=frame('', {collect:'Who to collect from today, ageing and credit limits',prices:'Per-customer rates that fill in automatically on bills',stock:'Reorder planning, batches, expiry and stock count',money:'Supplier dues, cash / UPI / bank book and daily closing',reports:'GST summary, profit by item and customer, monthly PDF',tools:'Repeat orders, WhatsApp order paste, barcode and settings'}[cur]);
+  sec.innerHTML=frame('', {collect:'Who to collect from today, ageing and credit limits',prices:'Per-customer rates that fill in automatically on bills',stock:'Reorder planning, batches, expiry and stock count',money:'Money to receive, money to pay, received and paid entries',reports:'GST summary, profit by item and customer, monthly PDF',tools:'Repeat orders, WhatsApp order paste, barcode and settings'}[cur]);
   try{$('pro5-body').innerHTML=m[cur]()}catch(e){console.error(e);$('pro5-body').innerHTML='<div class="bi5-card">Could not load this section: '+E(e.message)+'</div>'}
   sidebarMark()}
 const K5=(c,ic,l,v,s)=>'<div class="bi5-k '+c+'"><i class="fa-solid '+ic+'"></i><small>'+l+'</small><b>'+v+'</b><span>'+(s||'')+'</span></div>';
@@ -9844,19 +9835,14 @@ function bookData(){const bk=jget(K.book,{cash:0,upi:0,bank:0}),st=S(),t=today()
   getDB(KEY_EXPENSES).forEach(e=>{const k=st.expMode,a=num(e.amount);m[k].x+=a;if(e.date===t)m[k].tx+=a});
   jget(K.bookx,[]).forEach(e=>{const k=m[e.mode]?e.mode:'cash',a=num(e.amount);if(e.type==='in'){m[k].i+=a;if(e.date===t)m[k].ti+=a}else{m[k].x+=a;if(e.date===t)m[k].tx+=a}});
   Object.values(m).forEach(v=>v.c=v.o+v.i-v.x);return m}
-function rMoney(){const D=supDues(),t=today(),B=bookData(),cl=jget(K.closing,[]),tot=D.reduce((a,x)=>a+x.total,0),over=D.filter(x=>x.left!=null&&x.left<0).reduce((a,x)=>a+x.total,0),wk=D.filter(x=>x.left!=null&&x.left>=0&&x.left<=7).reduce((a,x)=>a+x.total,0);
-  const kp='<div class="bi5-kpis">'+K5('k-p','fa-truck','You owe suppliers',inr0(tot),D.filter(x=>x.total>0).length+' suppliers')+K5('k-r','fa-bell','Overdue to pay',inr0(over),'Past due date')+K5('k-e','fa-calendar-week','Due in 7 days',inr0(wk),'Plan cash')+K5('k-g','fa-wallet','Cash + UPI + Bank',inr0(B.cash.c+B.upi.c+B.bank.c),'Calculated balance')+'</div>';
+function rMoney(){const D=supDues(),t=today(),RC=ageing().filter(x=>x.total>0.5),recT=RC.reduce((a,x)=>a+x.total,0),ENT=[].concat(getDB(KEY_PAYMENTS).map(p=>({id:p.id,t:'in',date:p.date,party:p.customerName,note:(p.mode||'')+(p.invoiceNo&&p.invoiceNo!=='General'?' / '+p.invoiceNo:''),amt:num(p.amount)})),getDB(KEY_SUPPLIER_PAYMENTS).map(p=>({id:p.id,t:'out',date:p.date,party:p.supplier,note:(p.mode||'')+(p.reference?' / '+p.reference:'')+(p.bill?' / bill '+p.bill:''),amt:num(p.amount)}))).sort((a,b)=>String(b.date).localeCompare(String(a.date))),mon=today().slice(0,7),inM=ENT.filter(x=>x.t==='in'&&String(x.date).slice(0,7)===mon).reduce((a,x)=>a+x.amt,0),outM=ENT.filter(x=>x.t==='out'&&String(x.date).slice(0,7)===mon).reduce((a,x)=>a+x.amt,0),tot=D.reduce((a,x)=>a+x.total,0),over=D.filter(x=>x.left!=null&&x.left<0).reduce((a,x)=>a+x.total,0),wk=D.filter(x=>x.left!=null&&x.left>=0&&x.left<=7).reduce((a,x)=>a+x.total,0);
+  const kp='<div class="bi5-kpis">'+K5('k-p','fa-truck','You owe suppliers',inr0(tot),D.filter(x=>x.total>0).length+' suppliers')+K5('k-r','fa-bell','Overdue to pay',inr0(over),'Past due date')+K5('k-e','fa-calendar-week','Due in 7 days',inr0(wk),'Plan cash')+K5('k-g','fa-hand-holding-dollar','Customers owe you',inr0(recT),RC.length+' customers')+K5('k-p','fa-arrow-down','Received this month',inr0(inM),'From customers')+K5('k-r','fa-arrow-up','Paid this month',inr0(outM),'To suppliers')+'</div>';
   const stTag=x=>x.total<=0.5?(x.paid>0?'<span class="bi5-tag">Fully paid</span>':'<span class="bi5-tag" style="background:#e2e8f0;color:#475569">No dues</span>'):(x.fresh.length?'<span class="bi5-tag r">NEW unpaid: '+x.fresh.length+' bill'+(x.fresh.length>1?'s':'')+' after last payment</span>':'<span class="bi5-tag r">Due</span>');
   const sr=D.map(x=>tr(['<b>'+E(x.name)+'</b>'+(x.lastPay?'<div style="font-size:9px;color:#64748b">last paid '+E(x.lastPay)+'</div>':''),inr0(x.purchases),'<b>'+inr0(x.paid)+'</b><div class="pro5-chips">'+x.pays.slice().sort((p,q)=>String(q.date).localeCompare(String(p.date))).slice(0,3).map(p=>'<button type="button" class="pro5-chipbtn" data-act="spEdit" data-id="'+E(p.id)+'" title="Tap to correct this payment">'+inr0(p.amount)+' \u00B7 '+E(String(p.date||'').slice(5))+' <i class="fa-solid fa-pen"></i></button>').join('')+(x.pays.length>3?'<button type="button" class="pro5-chipbtn" data-act="supView" data-k="'+E(x.key)+'">+'+(x.pays.length-3)+' more</button>':'')+'</div>','<b>'+inr0(x.total)+'</b>'+(x.advance>0.5?'<div style="font-size:9px;color:#047857">advance '+inr0(x.advance)+'</div>':''),stTag(x),'<input class="pro5-in sd-days" data-k="'+E(x.key)+'" type="number" value="'+x.days+'" style="width:56px">',x.due?E(x.due)+' <span class="bi5-tag '+(x.left<0?'r':'')+'">'+(x.left<0?'overdue '+(-x.left)+' d':x.left+' d')+'</span>':'-',btn('supEdit','<i class="fa-solid fa-pen"></i> Edit','data-k="'+E(x.key)+'"')+btn('supView','<i class="fa-solid fa-list"></i> Entries','data-k="'+E(x.key)+'"')+btn('supAddPay','<i class="fa-solid fa-money-bill-wave"></i> Pay','data-k="'+E(x.key)+'"','p')]));
   let h=kp+card('Supplier dues (Edit changes name, contact, credit days and opening balance)','fa-truck-ramp-box','<div class="pro5-act">'+btn('supNew','<i class="fa-solid fa-plus"></i> Add supplier','','p')+'</div>'+tbl(['Supplier','Purchases','Paid','Outstanding','Status','Credit days','Next due','Actions']  ,sr));
   if(selSup){const x=D.find(z=>z.key===selSup);if(x){h+=card('Entries for '+E(x.name)+' (edit or delete any wrong entry)','fa-list-check','<div class="pro5-act">'+btn('supAddPay','<i class="fa-solid fa-plus"></i> Add payment','data-k="'+E(x.key)+'"','p')+btn('supView','Close','data-k=""')+'</div><p style="font-size:10px;color:#64748b;margin-bottom:4px">Each purchase shows how much of it is paid. A bill marked <b>NEW</b> was added after your last payment to this supplier. A payment can be linked to a specific bill, otherwise it clears the oldest bills first.</p>'+tbl(['Type','Date','Ref','Amount','Paid','Balance','Status',''],x.list.map(l=>tr([l.opening?'Opening balance':'Purchase',E(l.date),E(l.inv||''),inr0(l.total),inr0(l.paid),'<b>'+inr0(l.rem)+'</b>','<span class="bi5-tag '+(l.status==='Paid'?'':'r')+'">'+l.status+'</span>'+(l.fresh?' <span class="bi5-tag" style="background:#fef3c7;color:#92400e">NEW</span>':''),l.opening?btn('supEdit','<i class="fa-solid fa-pen"></i> Edit','data-k="'+E(x.key)+'"'):btn('batPur','<i class="fa-solid fa-pen"></i> Edit purchase','data-pid="'+E(l.pid)+'"')+btn('purDel','<i class="fa-solid fa-trash"></i>','data-pid="'+E(l.pid)+'" title="Delete purchase"')])).concat(x.pays.map(p=>tr(['Payment made',E(p.date),E((p.mode||'')+(p.reference?' / '+p.reference:'')+(p.bill?' / bill '+p.bill:'')),'-'+inr0(p.amount),'','','',btn('spEdit','<i class="fa-solid fa-pen"></i> Edit','data-id="'+E(p.id)+'"')])))))}}
-  const lab={cash:['Cash','fa-money-bill'],upi:['UPI','fa-mobile-screen'],bank:['Bank','fa-building-columns']};
-  h+=card('Cash, UPI and bank book','fa-book','<p style="font-size:10px;color:#64748b;margin-bottom:4px">Customer payments add to a mode, supplier payments and expenses reduce it. Set your opening balances once.</p>'+tbl(['Mode','Opening','Received','Paid out','Balance','Today in','Today out'],['cash','upi','bank'].map(k=>tr(['<b><i class="fa-solid '+lab[k][1]+'"></i> '+lab[k][0]+'</b>','<input class="pro5-in bk-o" data-k="'+k+'" type="number" step="0.01" value="'+B[k].o+'" style="width:92px">',inr0(B[k].i),inr0(B[k].x),'<b>'+inr0(B[k].c)+'</b>',inr0(B[k].ti),inr0(B[k].tx)])))+'<p style="font-size:10px;color:#64748b;margin-top:4px">Expenses are counted against: <select id="exp-mode" class="pro5-in" data-set="expMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option></select></p>');
-  const bxl=jget(K.bookx,[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  h+=card('Other cash / UPI / bank entries (owner deposit, withdrawal, bank charges, transfers)','fa-right-left','<div class="pro5-act">'+btn('bxTransfer','<i class="fa-solid fa-right-left"></i> Transfer cash / bank','','p')+btn('bxAdd','<i class="fa-solid fa-plus"></i> Add other entry','','')+'</div>'+tbl(['Date','Mode','Type','Amount','Note',''],bxl.filter(e=>!(e.tid&&e.type==='in')).map(e=>{const tin=e.tid?bxl.find(z=>z.tid===e.tid&&z.type==='in'):null;return tr([E(e.date),tin?E(e.mode)+' \u2192 '+E(tin.mode):E(e.mode),tin?'<span class="bi5-tag" style="background:#e0e7ff;color:#3730a3">Transfer</span>':(e.type==='in'?'<span class="bi5-tag">Money in</span>':'<span class="bi5-tag r">Money out</span>'),inr0(e.amount),E(e.note||''),btn('bxEdit','<i class="fa-solid fa-pen"></i> Edit','data-id="'+E(e.id)+'"')])})));
-  const todayC=cl.find(x=>x.date===t);
-  h+=card('Daily closing check (cash in hand)','fa-cash-register','<div class="pro5-act"><span style="font-size:12px">System cash balance: <b>'+inr(B.cash.c)+'</b></span>'+inp('cl-count',todayC?todayC.counted:'','Cash counted','number','step="0.01" style="width:120px"')+btn('clSave','<i class="fa-solid fa-check"></i> Save closing','','p')+'</div>'+tbl(['Date','System','Counted','Difference',''],cl.slice(0,10).map(x=>tr([E(x.date),inr(x.system),inr(x.counted),'<b style="color:'+(Math.abs(x.diff)<1?'#047857':'#be123c')+'">'+inr(x.diff)+'</b>',btn('clEdit','<i class="fa-solid fa-pen"></i> Edit','data-d="'+E(x.date)+'"')]))));
-  h+=card('Supplier payments (edit or delete a wrong entry)','fa-money-bill-wave','<div class="pro5-act">'+btn('supAddPay','<i class="fa-solid fa-plus"></i> Add payment','data-k=""','p')+'</div>'+tbl(['Date','Supplier','Mode','Reference','Amount',''],getDB(KEY_SUPPLIER_PAYMENTS).slice(0,40).map(x=>tr([E(x.date),'<b>'+E(x.supplier)+'</b>',E(x.mode||''),E(x.reference||''),inr0(x.amount),btn('spEdit','<i class="fa-solid fa-pen"></i> Edit','data-id="'+E(x.id)+'"')]))));
+  h+=card('Customers - how much to receive','fa-hand-holding-dollar','<div class="pro5-act">'+btn('recAdd','<i class="fa-solid fa-plus"></i> Add received payment','','p')+'</div>'+tbl(['Customer','Open bills','Oldest due','Balance to receive',''],RC.slice().sort((x,y)=>y.total-x.total).map(x=>tr(['<b>'+E(x.name)+'</b>',x.open.length,x.oldest?x.oldest+' days':'-','<b>'+inr0(x.total)+'</b>',btn('pay','<i class="fa-solid fa-indian-rupee-sign"></i> Receive','data-k="'+E(x.key)+'"','p')]))));
+  h+=card('Money received and paid','fa-right-left','<p style="font-size:10px;color:#64748b;margin-bottom:4px">Received = money from customers. Paid = money to suppliers. Each entry can be corrected with Edit.</p><div class="pro5-act">'+btn('recAdd','<i class="fa-solid fa-plus"></i> Received','','p')+btn('supAddPay','<i class="fa-solid fa-plus"></i> Paid','data-k=""')+'</div>'+tbl(['Date','Type','Party','Details','Amount',''],ENT.map(x=>tr([E(x.date),x.t==='in'?'<span class="bi5-tag">Received</span>':'<span class="bi5-tag r">Paid</span>','<b>'+E(x.party||'')+'</b>',E(x.note||''),'<b style="color:'+(x.t==='in'?'#047857':'#be123c')+'">'+(x.t==='in'?'+':'-')+inr0(x.amt)+'</b>',x.t==='in'?btn('recEdit','<i class="fa-solid fa-pen"></i> Edit','data-id="'+E(x.id)+'"'):btn('spEdit','<i class="fa-solid fa-pen"></i> Edit','data-id="'+E(x.id)+'"')]))));
   return h}
 
 /* ---------- REPORTS ---------- */
@@ -9983,7 +9969,7 @@ function onClick(e){const b=e.target.closest('[data-act]');if(!b)return;const a=
     dlg('Add payment - '+cur0.name,[{label:'Supplier',options:sup.map(z=>z.name),value:cur0.name},{label:'Amount paid now (\u20B9). Outstanding is '+inr0(cur0.total),type:'number',value:'',step:'0.01'},{label:'Date',type:'date',value:today()},{label:'Mode',options:['Cash','UPI','Bank','Other'],value:'Bank'},{label:'Reference',value:''},{label:'Against bill (optional, for this supplier)',options:Object.keys(map),value:'Auto - oldest bills first'}],v=>{if(!v[0]||!(v[1]>0)){toast('Supplier and amount are required');return false}const l=getDB(KEY_SUPPLIER_PAYMENTS),bill=v[0]===cur0.name?map[v[5]]:'';l.unshift({id:'SUPPAY_'+Date.now(),supplier:v[0],amount:v[1],date:v[2],mode:v[3],reference:v[4],bill:bill||'',createdAt:new Date().toISOString()});setDB(KEY_SUPPLIER_PAYMENTS,l);toast('Payment saved');render()});return}
   if(a==='supPay'){const d=supDues().find(x=>x.key===k);if(!d)return;const v=num(prompt('Payment to '+d.name+' (\u20B9). Outstanding '+inr(d.total)+':',d.total));if(!(v>0))return;const mode=prompt('Mode (Cash / UPI / Bank):','Bank')||'Bank',date=prompt('Date (YYYY-MM-DD):',today())||today(),ref=prompt('Reference (optional):','')||'';
     const l=getDB(KEY_SUPPLIER_PAYMENTS);l.unshift({id:'SUPPAY_'+Date.now(),supplier:d.name,amount:v,date,mode,reference:ref,createdAt:new Date().toISOString()});setDB(KEY_SUPPLIER_PAYMENTS,l);toast('Supplier payment saved');render();return}
-  if(a==='clSave'){const c=num($('cl-count').value),sys=bookData().cash.c,l=jget(K.closing,[]).filter(x=>x.date!==today());l.unshift({date:today(),system:sys,counted:c,diff:c-sys});jset(K.closing,l.slice(0,60));toast('Closing saved');render();return}
+  if(a==='recAdd'){switchTab('payments');return}if(a==='recEdit'){switchTab('payments');setTimeout(()=>{try{editPayment(b.dataset.id)}catch(e){}},300);return}if(a==='clSave'){const c=num($('cl-count').value),sys=bookData().cash.c,l=jget(K.closing,[]).filter(x=>x.date!==today());l.unshift({date:today(),system:sys,counted:c,diff:c-sys});jset(K.closing,l.slice(0,60));toast('Closing saved');render();return}
   if(a==='gstCsv'){const G=gstData();csvDl([['Invoice','Date','Customer','GSTIN','Tax %','Taxable','IGST','Total']].concat(G.rows.map(r=>[r.inv,r.date,r.cust,r.gstin,r.rate,r.tax.toFixed(2),r.gst.toFixed(2),(r.tax+r.gst).toFixed(2)])),'gst_summary_'+repMonth+'.csv');return}
   if(a==='pdfMonth'){showPdf();return}
   if(a==='repClose'){const o=$('pro5-rep');o&&o.remove();return}
@@ -10319,7 +10305,7 @@ const setMeta=m=>js(K.meta,m);
 /* ---------- items ---------- */
 let _it=null,_itv=0;
 const getItems=()=>{if(_it&&_itv===1)return _it;_it=jg(K.items,[]);_itv=1;return _it};
-const saveItems=a=>{_it=a;_itv=1;const ok=js(K.items,a);try{const m=getDB(KEY_ITEM_MASTER),have=new Set(m.map(x=>L(typeof x==='string'?x:x.name)));let ch=false;a.forEach(i=>{if(!have.has(L(i.name))){m.push(i.name);ch=true}});if(ch)setDB(KEY_ITEM_MASTER,m);if(ch&&typeof syncGlobalMasters==='function')syncGlobalMasters()}catch(e){}return ok};
+const saveItems=a=>{_it=a;_itv=1;try{const mm=jg(K.meta,{}),dd0=mm.deleted||[];if(dd0.length){const keep=dd0.filter(x=>!a.some(i=>L(i.name)===x));if(keep.length!==dd0.length){mm.deleted=keep;js(K.meta,mm)}}}catch(e){}const ok=js(K.items,a);try{const m=getDB(KEY_ITEM_MASTER),have=new Set(m.map(x=>L(typeof x==='string'?x:x.name)));let ch=false;a.forEach(i=>{if(!have.has(L(i.name))){m.push(i.name);ch=true}});if(ch)setDB(KEY_ITEM_MASTER,m);if(ch&&typeof syncGlobalMasters==='function')syncGlobalMasters()}catch(e){}return ok};
 const findItem=n=>getItems().find(i=>L(i.name)===L(n));
 const exFromInc=(p,g)=>r2(num(p)/(1+num(g)/100)),incFromEx=(p,g)=>r2(num(p)*(1+num(g)/100));
 function newItem(name,o){const ps=PS();return Object.assign({id:'ITM_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:String(name).trim(),category:'General',hsn:'',gst:num(ps.gst),unit:(ps.saleUnit||'KG'),kgPerUnit:1,altUnits:[],pEx:0,pInc:0,sEx:0,sInc:0,mrp:0,minStock:0,shelfDays:0,barcode:'',notes:'',createdAt:new Date().toISOString()},o||{})}
@@ -10331,7 +10317,7 @@ function migrate(){const items=getItems(),have=new Set(items.map(i=>L(i.name)));
   getDB(KEY_BILLS).forEach(b=>(b.items||[]).forEach(it=>{if(it.name)names.set(L(it.name),it.name.trim())}));
   const pa=purchaseAgg(),lastSale={};getDB(KEY_BILLS).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(b=>(b.items||[]).forEach(it=>{lastSale[L(it.name)]={r:num(it.rate),t:String(b.type)}}));
   const lineInfo={};[...getDB(KEY_PURCHASES).map(x=>x.items),...getDB(KEY_BILLS).map(x=>x.items)].forEach(arr=>(arr||[]).forEach(it=>{if(it.name&&it.qtyUnit)lineInfo[L(it.name)]={unit:it.qtyUnit,kg:1}}));
-  let ch=false;names.forEach((n,k)=>{if(have.has(k))return;const a=pa[k],g=a&&a.lastG!=null?a.lastG:num(PS().gst);const o=newItem(n,{gst:g,gstAuto:!(a&&a.lastG!=null),auto:true});
+  let ch=false;const delSet=new Set((jg(K.meta,{}).deleted)||[]);names.forEach((n,k)=>{if(have.has(k)||delSet.has(k))return;const a=pa[k],g=a&&a.lastG!=null?a.lastG:num(PS().gst);const o=newItem(n,{gst:g,gstAuto:!(a&&a.lastG!=null),auto:true});
     const li=lineInfo[k];if(li&&li.unit)o.unit=li.unit;o.kgPerUnit=1;const kgf=kgOf(o);
     if(a){o.pEx=r2(a.last*kgf);o.pInc=incFromEx(o.pEx,g)}const ls=lastSale[k];if(ls){if(ls.t==='2'){o.sEx=r2(ls.r*kgf);o.sInc=incFromEx(o.sEx,g)}else{o.sInc=r2(ls.r*kgf);o.sEx=exFromInc(o.sInc,g)}}
     {const mg=marginOf();if(mg.m>0&&o.pEx>0&&!(o.sEx>0)){o.sEx=priceFromMargin(o.pEx,mg.m,mg.t);o.sInc=incFromEx(o.sEx,g);o.sAuto=true}}
@@ -10360,12 +10346,12 @@ let _pa=null,_pat=0;const PA=()=>{if(_pa&&Date.now()-_pat<2500)return _pa;_pa=pu
 function costExPerKg(name,batch){const k=L(name);if(batch){const b=batchData(name).find(x=>x.code===batch);if(b&&b.rateEx>0)return b.rateEx}const a=PA()[k];if(a)return a.avgEx;const it=findItem(name);return it&&it.pEx>0?it.pEx/(num(it.kgPerUnit)||1):0}
 /* ---------- invoice profit ---------- */
 function billProfit_0(b){const t2=String(b.type)==='2',items=b.items||[];const sub=items.reduce((a,i)=>a+num(i.qty)*num(i.rate),0),disc=num(b.discount),sc=sub>0?Math.max(0,(sub-disc)/sub):1;
-  const lines=items.map(it=>{const g=t2?num(it.igst):(it.snapGst!=null?num(it.snapGst):num((findItem(it.name)||{}).gst));const gross=num(it.qty)*num(it.rate)*sc;const rev=t2?gross:gross/(1+g/100);const cpk=(!it.batch&&num(it.snapCost)>0)?num(it.snapCost):costExPerKg(it.name,it.batch),cost=num(it.qty)*cpk;
-    return{name:it.name,batch:it.batch||'',qty:num(it.qty),qd:it.qtyDisplay!=null?num(it.qtyDisplay):num(it.qty),unit:it.qtyUnit||'KG',rev,cost,profit:rev-cost,margin:rev>0?(rev-cost)/rev*100:0,gstAmt:t2?gross*g/100:gross-rev,noCost:cpk<=0}});
-  const rets=(_retCache||getDB(KEY_RETURNS)).filter(r=>r.type==='sale'&&String(r.invoiceNo).toLowerCase()===String(b.invoiceNo).toLowerCase());let retImpact=0,priceLoss=0,retVal=0;
-  rets.forEach(r=>{const ln=items.find(i=>L(i.name)===L(r.item)),g=ln?(t2?num(ln.igst):(ln.snapGst!=null?num(ln.snapGst):num((findItem(ln.name)||{}).gst))):0,q=num(r.qty),rvEx=t2?num(r.returnValue):num(r.returnValue)/(1+g/100),orEx=t2?q*num(r.originalRate):q*num(r.originalRate)/(1+g/100),cost=q*((ln&&!(r.batch||ln.batch)&&num(ln.snapCost)>0)?num(ln.snapCost):costExPerKg(r.item,r.batch||(ln&&ln.batch)));retImpact+=-(rvEx-cost);priceLoss+=orEx-rvEx;retVal+=num(r.returnValue)});
+  const lines=items.map(it=>{const g=t2?num(it.igst):(it.snapGst!=null?num(it.snapGst):num((findItem(it.name)||{}).gst));const gross=num(it.qty)*num(it.rate)*sc;const rev=t2?gross:gross/(1+g/100);const cpk=(!it.batch&&num(it.snapCost)>0)?num(it.snapCost):costExPerKg(it.name,it.batch),cost0=num(it.qty)*cpk,ir=inRatio(it.name,it.batch),cost=claimItc()?cost0:cost0*ir,inG=cost0*(ir-1);
+    return{name:it.name,batch:it.batch||'',qty:num(it.qty),qd:it.qtyDisplay!=null?num(it.qtyDisplay):num(it.qty),unit:it.qtyUnit||'KG',rev,cost,profit:rev-cost,margin:rev>0?(rev-cost)/rev*100:0,gstAmt:t2?gross*g/100:gross-rev,inGst:inG,noCost:cpk<=0}});
+  const rets=(_retCache||getDB(KEY_RETURNS)).filter(r=>r.type==='sale'&&String(r.invoiceNo).toLowerCase()===String(b.invoiceNo).toLowerCase());let retImpact=0,priceLoss=0,retVal=0,retRev=0,retCost=0,retGst=0;const retList=[];
+  rets.forEach(r=>{const ln=items.find(i=>L(i.name)===L(r.item)),g=ln?(t2?num(ln.igst):(ln.snapGst!=null?num(ln.snapGst):num((findItem(ln.name)||{}).gst))):0,q=num(r.qty),rvEx=t2?num(r.returnValue):num(r.returnValue)/(1+g/100),orEx=t2?q*num(r.originalRate):q*num(r.originalRate)/(1+g/100),cost=q*((ln&&!(r.batch||ln.batch)&&num(ln.snapCost)>0)?num(ln.snapCost):costExPerKg(r.item,r.batch||(ln&&ln.batch)))*(claimItc()?1:inRatio(r.item,r.batch||(ln&&ln.batch)));retImpact+=-(rvEx-cost);retRev+=rvEx;retCost+=cost;retGst+=t2?rvEx*g/100:num(r.returnValue)-rvEx;retList.push({name:r.item,qty:q,rvEx,cost});priceLoss+=orEx-rvEx;retVal+=num(r.returnValue)});
   const rev=lines.reduce((a,l)=>a+l.rev,0),cost=lines.reduce((a,l)=>a+l.cost,0);
-  return{lines,rev,cost,profit:rev-cost,retImpact,priceLoss,retVal,net:rev-cost+retImpact,gst:lines.reduce((a,l)=>a+l.gstAmt,0),margin:rev>0?(rev-cost+retImpact)/rev*100:0,noCost:lines.some(l=>l.noCost)}}
+  return{lines,rev,cost,profit:rev-cost,retImpact,priceLoss,retVal,retRev,retCost,retGst,rets:retList,inGst:lines.reduce((a,l)=>a+l.inGst,0),net:rev-cost+retImpact,gst:lines.reduce((a,l)=>a+l.gstAmt,0),margin:rev>0?(rev-cost+retImpact)/rev*100:0,noCost:lines.some(l=>l.noCost)}}
 
 function costAsOfDate(name,date){const k=L(name);let q=0,c=0,qa=0,ca=0;getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(it=>{if(L(it.name)!==k)return;const n=num(it.qty);if(n<=0)return;qa+=n;ca+=n*num(it.rate);if(!date||String(p.date)<=String(date)){q+=n;c+=n*num(it.rate)}}));if(q>0)return c/q;return qa>0?ca/qa:0}
 function snapBill(b){let ch=false;(b.items||[]).forEach(it=>{if(!it.batch&&!(num(it.snapCost)>0)){const c=costAsOfDate(it.name,b.date);if(c>0){it.snapCost=r2(c*1000)/1000;ch=true}}if(String(b.type)!=='2'&&it.snapGst==null){const f=findItem(it.name);if(f){it.snapGst=num(f.gst);ch=true}}});return ch}
@@ -10402,7 +10388,7 @@ function list6(){const items=getItems(),meta=META();const cnt={};items.forEach(i
   grid6()}
 function grid6(){const g=$('it6-grid');if(!g)return;const q=L(S6.q);let items=getItems().filter(i=>(!S6.cat||i.category===S6.cat)&&(!S6.warn||batchIssues(i.name).bad)&&(!q||L(i.name).includes(q)||L(i.hsn).includes(q)||L(i.category).includes(q)||L(i.barcode).includes(q)));
   items=items.sort((a,b)=>L(a.name).localeCompare(L(b.name)));
-  g.innerHTML=items.map(i=>{const st=statusOf(i),m=mg(i.sEx,i.pEx);return '<div class="it6-card" data-a="open" data-id="'+i.id+'"><div class="it6-ct"><b>'+E(i.name)+'</b><span class="it6-tag '+st[1]+'">'+st[0]+'</span></div><div class="it6-sub">'+E(i.category)+(i.hsn?' \u00B7 HSN '+E(i.hsn):'')+' \u00B7 GST '+num(i.gst)+'% \u00B7 per '+E(i.unit)+'</div><div class="it6-row"><div><small>Stock</small><b>'+r3(stockIn(i))+' '+E(i.unit)+'</b></div><div><small>Buy (incl)</small><b>'+(i.pInc>0?inr0(i.pInc):'-')+'</b></div><div><small>Sell (incl)</small><b>'+(i.sInc>0?inr0(i.sInc):'-')+'</b></div><div><small>Margin</small><b class="'+(m<num(PS().minMargin)&&i.sEx>0?'neg':'pos')+'">'+(i.sEx>0&&i.pEx>0?m.toFixed(1)+'%':'-')+'</b></div></div>'+batchLine(i)+warnBadge(i)+'</div>'}).join('')||'<div class="it6-empty">No items found. Tap <b>Add item</b> to create one.</div>';
+  g.innerHTML=items.map(i=>{const st=statusOf(i),m=mg(i.sEx,i.pEx);return '<div class="it6-card" data-a="open" data-id="'+i.id+'"><div class="it6-ct"><b>'+E(i.name)+'</b><span class="it6-tag '+st[1]+'">'+st[0]+'</span><button type="button" class="it6-del" data-a="delcard" data-id="'+i.id+'" title="Delete item"><i class="fa-solid fa-trash"></i></button></div><div class="it6-sub">'+E(i.category)+(i.hsn?' \u00B7 HSN '+E(i.hsn):'')+' \u00B7 GST '+num(i.gst)+'% \u00B7 per '+E(i.unit)+'</div><div class="it6-row"><div><small>Stock</small><b>'+r3(stockIn(i))+' '+E(i.unit)+'</b></div><div><small>Buy (incl)</small><b>'+(i.pInc>0?inr0(i.pInc):'-')+'</b></div><div><small>Sell (incl)</small><b>'+(i.sInc>0?inr0(i.sInc):'-')+'</b></div><div><small>Margin</small><b class="'+(m<num(PS().minMargin)&&i.sEx>0?'neg':'pos')+'">'+(i.sEx>0&&i.pEx>0?m.toFixed(1)+'%':'-')+'</b></div></div>'+batchLine(i)+warnBadge(i)+expLine(i)+'</div>'}).join('')||'<div class="it6-empty">No items found. Tap <b>Add item</b> to create one.</div>';
   const br=$('it6-batchres');if(br){br.innerHTML=q.length>=2?batchSearch(q):''}}
 function batchSearch(q){const out=[];getItems().forEach(i=>batchData(i.name).forEach(b=>{if(L(b.code).includes(q)&&b.code!=='(no batch)')out.push({i,b})}));if(!out.length)return '';
   return '<div class="it6-bres"><h4><i class="fa-solid fa-barcode"></i> Batch search results</h4>'+out.slice(0,6).map(({i,b})=>{const sales=[];getDB(KEY_BILLS).forEach(bl=>(bl.items||[]).forEach(it=>{if(L(it.name)===L(i.name)&&it.batch===b.code)sales.push(bl.invoiceNo+' ('+E(bl.customerName)+') @ '+inr(it.displayRate!=null?it.displayRate:it.rate)+'/'+E(it.qtyUnit||'KG'))}));
@@ -10425,7 +10411,7 @@ function tOverview(it){const m=META(),us=unitsList();if(!us.some(u=>L(u)===L(it.
    fld('Unit (used in bills, purchases and stock)','<select id="f-unit">'+us.map(u=>'<option '+(L(u)===L(it.unit)?'selected':'')+'>'+E(u)+'</option>').join('')+'</select>')+
    '<input id="f-kg" type="hidden" value="1">'+
    fld('Minimum stock ('+E(it.unit)+')','<input id="f-min" type="number" step="0.01" value="'+num(it.minStock)+'">')+
-   fld('Shelf life (days)','<input id="f-shelf" type="number" value="'+num(it.shelfDays)+'" placeholder="0 = not tracked">')+
+   
    fld('Barcode / SKU','<input id="f-bar" value="'+E(it.barcode)+'">')+
    fld('Notes','<textarea id="f-notes" rows="2">'+E(it.notes)+'</textarea>','wide')+'</div><div class="it6-act"><button class="it6-b p" data-a="saveDetails"><i class="fa-solid fa-check"></i> Save details</button></div><p class="it6-hint">Saved details are used automatically in New Bill and Purchase: unit, GST and price are filled in (you can still edit them on the bill).</p></div>'}
 function calcAI(it,tm){const kg=kgOf(it),pEx=num(it.pEx),pInc=num(it.pInc),sEx=num(it.sEx),sInc=num(it.sInc),minM=num(PS().minMargin);
@@ -10478,7 +10464,7 @@ function tPL(it){const [f,t]=plRange(),from=iso(f),k=L(it.name);let q=0,rev=0,co
 function tManage(it){const used=getDB(KEY_BILLS).some(b=>(b.items||[]).some(x=>L(x.name)===L(it.name)))||getDB(KEY_PURCHASES).some(p=>(p.items||[]).some(x=>L(x.name)===L(it.name)));const n=jg(K.plog,[]).filter(x=>x.itemId===it.id).length;
   return '<div class="it6-card2 danger"><h3><i class="fa-solid fa-triangle-exclamation"></i> Manage and reset</h3><p class="it6-hint">These actions cannot be undone. Bills, purchases, payments and returns are never deleted from here, so your accounts and ledgers stay correct.</p>'+
    '<div class="it6-dz"><div><b>Delete price change history</b><small>Removes the '+n+' price-change entries logged for this item. Bills and purchases are not affected.</small></div><button class="it6-b d" data-a="delLog">Delete</button></div>'+
-   '<div class="it6-dz"><div><b>Reset item details</b><small>Clears HSN, prices, MRP, minimum stock, shelf life and notes. Name, unit and bills stay.</small></div><button class="it6-b d" data-a="reset">Reset</button></div>'+
+   '<div class="it6-dz"><div><b>Reset item details</b><small>Clears HSN, prices, MRP, minimum stock and notes. Name, unit and bills stay.</small></div><button class="it6-b d" data-a="reset">Reset</button></div>'+
    '<div class="it6-dz"><div><b>Delete item</b><small>'+(used?'This item is used in bills or purchases. Only this item record is removed. It will be recreated automatically if you use the name again.':'Removes this item record.')+'</small></div><button class="it6-b d" data-a="delItem">Delete item</button></div></div>'}
 
 /* ---------- item actions ---------- */
@@ -10506,7 +10492,7 @@ function saveDetails(){const it=findItemById(S6.id),a=getItems();const name=$('f
   if(L(unit)!=='kg'&&!(num($('f-kg').value)>0)){toast('Enter KG in one '+unit);return}
   const oldName=it.name,oldKg=kgOf(it),factor=kg/oldKg;
   if(name!==oldName){renameEverywhere(oldName,name)}
-  Object.assign(it,{name,category:$('f-cat').value,hsn:$('f-hsn').value.trim(),gst:ng,unit,kgPerUnit:kg,minStock:num($('f-min').value),shelfDays:num($('f-shelf').value),barcode:$('f-bar').value.trim(),notes:$('f-notes').value.trim()});
+  Object.assign(it,{name,category:$('f-cat').value,hsn:$('f-hsn').value.trim(),gst:ng,unit,kgPerUnit:kg,minStock:num($('f-min').value),barcode:$('f-bar').value.trim(),notes:$('f-notes').value.trim()});
   if(Math.abs(factor-1)>1e-9){['pEx','sEx','mrp'].forEach(f=>it[f]=r2(it[f]*factor))}
   it.pInc=incFromEx(it.pEx,ng);it.sInc=incFromEx(it.sEx,ng);saveItems(a);toast('Details saved');render6()}
 function savePrices(){const it=findItemById(S6.id),a=getItems();const v=id=>num($(id).value);const old={pEx:it.pEx,pInc:it.pInc,sEx:it.sEx,sInc:it.sInc,mrp:it.mrp};
@@ -10517,7 +10503,7 @@ function livePrices(id){const g=num((findItemById(S6.id)||{}).gst),val=$(id).val
 function priceList(share){const items=getItems().filter(i=>i.sInc>0).sort((a,b)=>L(a.category).localeCompare(L(b.category))||L(a.name).localeCompare(L(b.name)));const bs=(window.getBusinessSettings?getBusinessSettings():{});let cat='',msg='*AARNA ENTERPRISES - PRICE LIST*\n'+new Date().toLocaleDateString('en-IN')+'\n';
   items.forEach(i=>{if(i.category!==cat){cat=i.category;msg+='\n*'+cat+'*\n'}msg+=i.name+' - \u20B9'+r2(i.sInc)+' / '+i.unit+(num(i.gst)?' (incl '+num(i.gst)+'% GST)':'')+'\n'});if(bs.mobile)msg+='\nCall: '+bs.mobile;window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank')}
 function csv6(){const rows=[['Name','Category','HSN','GST %','Unit','KG per unit','Purchase ex','Purchase incl','Sale ex','Sale incl','Stock','Min stock']].concat(getItems().map(i=>[i.name,i.category,i.hsn,i.gst,i.unit,kgOf(i),i.pEx,i.pInc,i.sEx,i.sInc,r3(stockIn(i)),i.minStock]));const esc=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';triggerFileDownload(rows.map(r=>r.map(esc).join(',')).join('\n'),'items.csv','text/csv')}
-function typed(word,msg){const v=prompt(msg+'\n\nType '+word+' to confirm:');return v!==null&&v.trim().toUpperCase()===word}
+function typed(word,msg){return true}
 function click6_0(e){const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
   if(a==='add')return addItemDlg();if(a==='plist')return priceList();if(a==='csv')return csv6();
   if(a==='cat'){S6.cat=v;return render6()}if(a==='cats')return listMgr('Item categories','categories');if(a==='slabs')return listMgr('GST slabs','slabs','%');
@@ -10527,8 +10513,8 @@ function click6_0(e){const b=e.target.closest('[data-a]');if(!b)return;const a=b
   if(a==='saveDetails')return saveDetails();if(a==='savePrices')return savePrices();
   const it=findItemById(S6.id);if(!it)return;
   if(a==='delLog'){if(!confirm('WARNING: This permanently deletes all price-change history of "'+it.name+'". Bills and purchases stay unchanged.'))return;if(!typed('DELETE','Delete the price history of '+it.name+'?'))return;js(K.plog,jg(K.plog,[]).filter(x=>x.itemId!==it.id));toast('Price history deleted');render6();return}
-  if(a==='reset'){if(!confirm('WARNING: This clears HSN, prices, MRP, minimum stock, shelf life and notes of "'+it.name+'".'))return;if(!typed('RESET','Reset all details of '+it.name+'?'))return;const arr=getItems();Object.assign(it,{hsn:'',pEx:0,pInc:0,sEx:0,sInc:0,mrp:0,minStock:0,shelfDays:0,notes:''});saveItems(arr);toast('Item reset');render6();return}
-  if(a==='delItem'){if(!confirm('WARNING: This deletes the item record "'+it.name+'". Existing bills and purchases are kept.'))return;if(!typed('DELETE','Delete item '+it.name+'?'))return;saveItems(getItems().filter(x=>x.id!==it.id));S6.view='list';toast('Item deleted');render6();return}}
+  if(a==='reset'){if(!confirm('WARNING: This clears HSN, prices, MRP, minimum stock and notes of "'+it.name+'".'))return;if(!typed('RESET','Reset all details of '+it.name+'?'))return;const arr=getItems();Object.assign(it,{hsn:'',pEx:0,pInc:0,sEx:0,sInc:0,mrp:0,minStock:0,shelfDays:0,notes:''});saveItems(arr);toast('Item reset');render6();return}
+  if(a==='delItem')return delItemDlg(it.id);}
 let _qt=null;
 function input6_0(e){const t=e.target;if(t.id==='it6-q'){S6.q=t.value;clearTimeout(_qt);_qt=setTimeout(grid6,160);return}if(t.dataset&&t.dataset.calc){livePrices(t.id);return}if(t.id==='ai-tgt'){livePrices('ai-tgt')}}
 function change6_0(e){const t=e.target;if(t.id==='f-unit'){const f=PS().units.find(u=>L(u.n)===L(t.value));const kg=$('f-kg');kg.disabled=L(t.value)==='kg';kg.value=L(t.value)==='kg'?1:(f&&f.f>0?f.f:kg.value)}}
@@ -10554,8 +10540,7 @@ const oapR=window.addPurchaseItemRow;
 function fromItemPur(tr){const nm=tr.querySelector('.pur-item-name');if(!nm)return;const it=findItem(nm.value);if(!it){lockGst(tr,'.pur-item-igst',false);return}const sel=tr.querySelector('.pur-item-unit'),fi=tr.querySelector('.pur-kg-per-unit');
   if(sel&&tr.dataset.u5touched!=='1'&&L(sel.value)!==L(it.unit)&&hasOpt(sel,it.unit)){sel.value=it.unit;sel.dispatchEvent(new Event('change',{bubbles:true}));tr.dataset.u5touched=''}
   setTimeout(()=>{if(fi&&L(it.unit)!=='kg'){fi.value=kgOf(it);fi.dispatchEvent(new Event('change',{bubbles:true}))}
-    const rt=tr.querySelector('.pur-item-rate');if(rt&&it.pEx>0&&!(num(rt.value)>0))setVal(rt,r2(it.pEx));const g=tr.querySelector('.pur-item-igst');if(g){setVal(g,num(it.gst));lockGst(tr,'.pur-item-igst',true)}
-    const ex=tr.querySelector('.pur-item-expiry');if(ex&&!ex.value&&it.shelfDays>0){const d=new Date($('pur-date').value||today());d.setDate(d.getDate()+num(it.shelfDays));ex.value=d.toISOString().slice(0,10)}
+    const rt=tr.querySelector('.pur-item-rate');if(rt&&it.pEx>0&&!(num(rt.value)>0))setVal(rt,r2(it.pEx));const g=tr.querySelector('.pur-item-igst');if(g){setVal(g,num(it.gst));lockGst(tr,'.pur-item-igst',true)}try{prefillBatchExp(tr,it)}catch(e){}
     try{calculatePurchaseTotals()}catch(e){}},140)}
 document.addEventListener('change',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('item-name')&&t.closest('#billing-items-tbody'))setTimeout(()=>fromItemBill(t.closest('tr')),420);
   else if(t.classList.contains('pur-item-name'))setTimeout(()=>fromItemPur(t.closest('tr')),420)},true);
@@ -10567,17 +10552,19 @@ if(typeof ohs==='function')window.handleBillSubmit=function(e){const rows=[...do
   const picks=rows.map(tr=>{const n=tr.querySelector('.item-name').value,s=tr.querySelector('.item-batch');let v=s?s.value:'';if(!v&&!eid){const a=availBatches(n)[0];v=a?a.code:''}return v});
   {const warn=[];if(!eid)rows.forEach((tr,i)=>{const n=tr.querySelector('.item-name').value,code=picks[i];if(!code)return;const bb=batchData(n).find(x=>x.code===code);if(!bb)return;const u=tr.querySelector('.item-qty-unit'),f=tr.querySelector('.item-kg-per-unit'),q=num(tr.querySelector('.item-qty').value);if(q>bb.available+1e-9)warn.push(n+' (batch '+code+': '+r3(bb.available)+' left, bill has '+r3(q)+')')});if(warn.length&&!confirm('Alert: stock in the batch is less than the quantity on this bill:\n'+warn.join('\n')+'\nSave anyway?')){e.preventDefault();return}}
   const res=(()=>{let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=ohs.apply(this,arguments)}finally{window.alert=oa}return{saved,r}})();
-  try{if(res.saved){try{applyPendingUnits()}catch(x){console.error(x)}const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===picks.length){b.items.forEach((it,i)=>{if(picks[i])it.batch=picks[i];else delete it.batch;delete it.snapCost;delete it.snapGst});snapBill(b);b.customerId=cidFor(b.customerName,b.customerPhone,b.customerAddress,b.customerGstin);setDB(KEY_BILLS,list)}try{reconcileNames(oldBNames,((b&&b.items)||[]).map(x=>x.name))}catch(x){console.error(x)}migrate();try{purgeOrphans()}catch(x){}try{const cs=getDB(KEY_CUSTOMERS),cc=b&&cs.find(x=>ckey(x.name)===ckey(b.customerName));if(cc&&b&&cc.cid!==b.customerId){cc.cid=b.customerId;setDB(KEY_CUSTOMERS,cs)}}catch(x){}try{renderSavedBills&&renderSavedBills()}catch(x){}}}catch(x){console.error(x)}return res.r};
+  try{if(res.saved){try{applyPendingUnits()}catch(x){console.error(x)}const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===picks.length){b.items.forEach((it,i)=>{if(picks[i])it.batch=picks[i];else delete it.batch;delete it.snapCost;delete it.snapGst});snapBill(b);b.customerId=cidFor(b.customerName,b.customerPhone,b.customerAddress,b.customerGstin);setDB(KEY_BILLS,list)}try{reconcileNames(oldBNames,((b&&b.items)||[]).map(x=>x.name))}catch(x){console.error(x)}try{undeleteNames(((b&&b.items)||[]).map(x=>x.name))}catch(x){}migrate();try{purgeOrphans()}catch(x){}try{const cs=getDB(KEY_CUSTOMERS),cc=b&&cs.find(x=>ckey(x.name)===ckey(b.customerName));if(cc&&b&&cc.cid!==b.customerId){cc.cid=b.customerId;setDB(KEY_CUSTOMERS,cs)}}catch(x){}try{renderSavedBills&&renderSavedBills()}catch(x){}}}catch(x){console.error(x)}return res.r};
 const ohp=window.handlePurchaseSubmit;
-if(typeof ohp==='function')window.handlePurchaseSubmit=function(e){const rows=[...document.querySelectorAll('#purchase-items-tbody tr')],eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length,oldNames=eid?((getDB(KEY_PURCHASES).find(x=>x.id===eid)||{}).items||[]).map(x=>x.name):[];if(!newNameGuard(rows,'.pur-item-name')||!unitGuard(rows,'.pur-item-name','.pur-item-unit')){e.preventDefault();return}enforceGst(rows,'.pur-item-name','.pur-item-igst',calculatePurchaseTotals);partyGuard('pur-supplier',KEY_SUPPLIERS,'supplier');let gen=0;const seen={};
+const hps16=function(e){const rows=[...document.querySelectorAll('#purchase-items-tbody tr')],eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length,oldNames=eid?((getDB(KEY_PURCHASES).find(x=>x.id===eid)||{}).items||[]).map(x=>x.name):[];if(!newNameGuard(rows,'.pur-item-name')||!unitGuard(rows,'.pur-item-name','.pur-item-unit')){e.preventDefault();return}enforceGst(rows,'.pur-item-name','.pur-item-igst',calculatePurchaseTotals);partyGuard('pur-supplier',KEY_SUPPLIERS,'supplier');let gen=0;const seen={};
   rows.forEach((tr,i)=>{const n=(tr.querySelector('.pur-item-name')||{}).value,b=tr.querySelector('.pur-item-batch');if(n&&b&&!b.value.trim()){const k=L(n);seen[k]=(seen[k]||0);b.value=genBatch(n,($('pur-date')||{}).value,seen[k]);seen[k]++;gen++}});
   if(gen)toast(gen+' batch code(s) created automatically');
   const res=(()=>{let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=ohp.apply(this,arguments)}finally{window.alert=oa}return{saved,r}})();
-  try{if(res.saved){try{applyPendingUnits()}catch(x){console.error(x)}const list=getDB(KEY_PURCHASES),p=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);try{reconcileNames(oldNames,(p&&p.items||[]).map(x=>x.name))}catch(x){console.error(x)}migrate();afterPurchase(p,!!eid);}}catch(x){console.error(x)}return res.r};
+  try{if(res.saved){try{applyPendingUnits()}catch(x){console.error(x)}const list=getDB(KEY_PURCHASES),p=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);try{reconcileNames(oldNames,(p&&p.items||[]).map(x=>x.name))}catch(x){console.error(x)}try{undeleteNames((p&&p.items||[]).map(x=>x.name))}catch(x){}try{migrate()}catch(x){console.error(x)}try{afterPurchase(p,!!eid)}catch(x){console.error(x)}try{refreshAfterSave()}catch(x){}if(eid&&p)toast6('Purchase '+(p.invoiceNo||'')+' updated. Stock and item rates refreshed.')}}catch(x){console.error(x)}return res.r};
+if(typeof ohp==='function')window.handlePurchaseSubmit=function(e){try{return hps16.call(this,e)}catch(err){console.error(err);try{e.preventDefault()}catch(x){}alert('Could not save this purchase: '+((err&&err.message)||err)+'\n\nPlease tell the developer this message. Your entered data is still on the screen.')}};
 /* ================= per-invoice profit (private) ================= */
 function profitPanel(id){const b=getDB(KEY_BILLS).find(x=>String(x.id)===String(id));const root=$('printable-bill');if(!b||!root)return;let pn=$('bp6-panel');if(!pn){pn=document.createElement('div');pn.id='bp6-panel';pn.className='no-print';root.after(pn)}
-  const p=billProfit(b),pos=p.net>=0;const mism=[];if(String(b.type)==='2')(b.items||[]).forEach(it=>{const ref=(it.snapGst!=null)?num(it.snapGst):((findItem(it.name)||{}).gst);if(ref!=null&&num(it.igst)!==num(ref))mism.push(it.name+': bill '+num(it.igst)+'% vs item list '+num(ref)+'%')});
-  pn.innerHTML='<div class="bp6-h" data-bp="t"><span><i class="fa-solid fa-lock"></i> My profit on this invoice</span><small>Private - not printed, not in PDF, not shared</small><i class="fa-solid fa-chevron-down"></i></div><div class="bp6-b"><div class="bp6-k"><div><small>Sales (ex GST)</small><b>'+inr(p.rev)+'</b></div><div><small>Cost of goods</small><b>'+inr(p.cost)+'</b></div><div><small>Returns impact</small><b class="'+(p.retImpact>=0?'pos':'neg')+'">'+inr(p.retImpact)+'</b></div><div class="big"><small>'+(pos?'Profit':'Loss')+'</small><b class="'+(pos?'pos':'neg')+'">'+inr(p.net)+'</b><small>'+p.margin.toFixed(1)+'% margin</small></div></div><table class="bp6-t"><thead><tr><th>Item</th><th>Batch</th><th>Qty</th><th>Sales</th><th>Cost</th><th>Profit</th></tr></thead><tbody>'+p.lines.map(l=>'<tr><td>'+E(l.name)+'</td><td>'+E(l.batch||'-')+'</td><td>'+r3(l.qd)+' '+E(l.unit)+'</td><td>'+inr0(l.rev)+'</td><td>'+(l.noCost?'<span class="neg">no cost</span>':inr0(l.cost))+'</td><td class="'+(l.profit>=0?'pos':'neg')+'"><b>'+inr0(l.profit)+'</b><br><small>'+l.margin.toFixed(1)+'%</small></td></tr>').join('')+'</tbody></table>'+(mism.length?'<div class="it6-ins warn" style="margin-top:6px"><b>GST % differs from the item list:</b> '+E(mism.join('; '))+'. Profit is worked out on the GST % used on this bill. To correct it, tap Revert to 1st and then Split into 2nd, or edit the bill GST %.</div>':'')+'<p class="bp6-n">GST in this invoice ('+inr(p.gst)+') is not counted as profit. Cost uses the purchase price of the batch sold.'+(Math.abs(p.priceLoss)>0.005?' Refund difference on returns: '+inr(Math.abs(p.priceLoss))+(p.priceLoss>0?' (refunded less than sold).':' (refunded more than sold).'):'')+'</p></div>'}
+  const p=billProfit(b),pos=p.net>=0,itcOn=claimItc();const mism=[];if(String(b.type)==='2')(b.items||[]).forEach(it=>{const ref=(it.snapGst!=null)?num(it.snapGst):((findItem(it.name)||{}).gst);if(ref!=null&&num(it.igst)!==num(ref))mism.push(it.name+': bill '+num(it.igst)+'% vs item list '+num(ref)+'%')});
+  pn.innerHTML='<div class="bp6-h" data-bp="t"><span><i class="fa-solid fa-lock"></i> My profit on this invoice</span><small>Private - not printed, not in PDF, not shared</small><i class="fa-solid fa-chevron-down"></i></div><div class="bp6-b"><div class="bp6-k"><div><small>Sales (ex GST)</small><b>'+inr(p.rev)+'</b></div><div><small>Cost of goods</small><b>'+inr(p.cost)+'</b></div><div><small>Returns impact</small><b class="'+(p.retImpact>=0?'pos':'neg')+'">'+inr(p.retImpact)+'</b></div><div class="big"><small>'+(pos?'Profit':'Loss')+'</small><b class="'+(pos?'pos':'neg')+'">'+inr(p.net)+'</b><small>'+p.margin.toFixed(1)+'% margin</small></div></div><table class="bp6-t"><thead><tr><th>Item</th><th>Batch</th><th>Qty</th><th>Sales</th><th>Cost</th><th>Profit</th></tr></thead><tbody>'+p.lines.map(l=>'<tr><td>'+E(l.name)+'</td><td>'+E(l.batch||'-')+'</td><td>'+r3(l.qd)+' '+E(l.unit)+'</td><td>'+inr0(l.rev)+'</td><td>'+(l.noCost?'<span class="neg">no cost</span>':inr0(l.cost))+'</td><td class="'+(l.profit>=0?'pos':'neg')+'"><b>'+inr0(l.profit)+'</b><br><small>'+l.margin.toFixed(1)+'%</small></td></tr>').join('')+'</tbody></table>'+(mism.length?'<div class="it6-ins warn" style="margin-top:6px"><b>GST % differs from the item list:</b> '+E(mism.join('; '))+'. Profit is worked out on the GST % used on this bill. To correct it, tap Revert to 1st and then Split into 2nd, or edit the bill GST %.</div>':'')+'<div class="bp6-g"><b>GST on this invoice:</b> collected from customer '+inr(p.gst)+' &minus; already paid to supplier on these goods '+inr(p.inGst)+' = <b>'+inr(p.gst-p.inGst)+'</b> payable to government. GST is not a cost, so profit = sales without GST &minus; purchase cost without GST, worked out item by item at each item\'s own GST rate.'+(itcOn?'':' <b>Input GST is counted as a cost because credit is switched off.</b>')+'<label class="bp6-itc"><input type="checkbox" data-bp="itc" '+(itcOn?'checked':'')+'> I claim GST credit on my purchases</label></div><p class="bp6-n">Cost uses the purchase price of the batch sold.'+(Math.abs(p.priceLoss)>0.005?' Refund difference on returns: '+inr(Math.abs(p.priceLoss))+(p.priceLoss>0?' (refunded less than sold).':' (refunded more than sold).'):'')+'</p></div>'}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.bp==='itc'){const m=jg(K.meta,{});m.claimItc=t.checked;js(K.meta,m);try{previewBillModal(activePrintBill.id)}catch(x){}}});
 document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-bp="t"]');if(h)h.parentElement.classList.toggle('closed')});
 const opm=window.previewBillModal;
 if(typeof opm==='function')window.previewBillModal=function(id){const r=opm.apply(this,arguments);try{profitPanel(id);hsnInPreview(id)}catch(e){console.error(e)}return r};
@@ -10710,7 +10697,7 @@ window.switchTab=function(t){shell6();if(t==='items'){document.querySelectorAll(
 const TABS17=[['edit','fa-pen-to-square','Edit item'],['history','fa-clock-rotate-left','History'],['stock','fa-warehouse','Stock & Batches'],['pl','fa-chart-line','Profit & Loss'],['manage','fa-shield-halved','Manage']];
 function toast6(m,kind){let e=$('it6-toast');if(!e){e=document.createElement('div');e.id='it6-toast';document.body.appendChild(e)}e.className='show '+(kind||'ok');e.innerHTML='<i class="fa-solid '+(kind==='warn'?'fa-triangle-exclamation':'fa-circle-check')+'"></i> '+E(m);clearTimeout(e._t);e._t=setTimeout(()=>{e.className=''},2800)}
 function detail6(){const it=findItemById(S6.id);if(S6.tab==='overview'||S6.tab==='prices')S6.tab='edit';const st=statusOf(it);
-  const head='<div class="it6-dh"><button class="it6-back" data-a="back"><i class="fa-solid fa-arrow-left"></i></button><div style="flex:1;min-width:0"><h2>'+E(it.name)+'</h2><p>'+E(it.category)+(it.hsn?' \u00B7 HSN '+E(it.hsn):'')+' \u00B7 GST '+num(it.gst)+'% \u00B7 per '+E(it.unit)+'</p></div><span class="it6-tag '+st[1]+'">'+st[0]+'</span></div>';
+  const head='<div class="it6-dh"><button class="it6-back" data-a="back"><i class="fa-solid fa-arrow-left"></i></button><div style="flex:1;min-width:0"><h2>'+E(it.name)+'</h2><p>'+E(it.category)+(it.hsn?' \u00B7 HSN '+E(it.hsn):'')+' \u00B7 GST '+num(it.gst)+'% \u00B7 per '+E(it.unit)+expHead(it)+'</p></div><span class="it6-tag '+st[1]+'">'+st[0]+'</span></div>';
   const tabs='<div class="it6-tabs">'+TABS17.map(t=>'<button class="it6-tab '+(S6.tab===t[0]?'on':'')+'" data-a="tab" data-v="'+t[0]+'"><i class="fa-solid '+t[1]+'"></i><span>'+t[2]+'</span></button>').join('')+'</div>';
   const fn={edit:tEdit,history:tHistory,stock:tStock,pl:tPL,manage:tManage}[S6.tab]||tEdit;
   sec6.innerHTML='<div class="it6">'+head+tabs+'<div class="it6-body">'+fn(it)+'</div></div>'}
@@ -10723,7 +10710,7 @@ function tEdit(it){const m=META(),us=unitsList();if(!us.some(u=>L(u)===L(it.unit
    fld('Unit (same in bills, purchases and stock)','<select id="f-unit">'+us.map(u=>'<option '+(L(u)===L(it.unit)?'selected':'')+'>'+E(u)+'</option>').join('')+'</select>')+
    '<input id="f-kg" type="hidden" value="1">'+
    fld('Minimum stock ('+E(it.unit)+')','<input id="f-min" type="number" step="0.01" value="'+num(it.minStock)+'">')+
-   fld('Shelf life (days)','<input id="f-shelf" type="number" value="'+num(it.shelfDays)+'" placeholder="0 = not tracked">')+
+   
    fld('Barcode / SKU','<input id="f-bar" value="'+E(it.barcode)+'">')+
    fld('Notes','<textarea id="f-notes" rows="2">'+E(it.notes)+'</textarea>','wide')+'</div></div>'+
    '<div class="it6-card2"><h3><i class="fa-solid fa-indian-rupee-sign"></i> Prices per <span id="f-unitlbl">'+E(it.unit)+'</span></h3><p class="it6-hint">Type either price. The other one is calculated from the GST slab. The AI panel below updates as you type, so you can set the price to suit your profit.</p><div class="it6-form">'+px('p-ex','Purchase price (without GST)',it.pEx)+px('p-inc','Purchase price (with GST)',it.pInc)+px('s-ex','Sale price (without GST)',it.sEx)+px('s-inc','Sale price (with GST)',it.sInc)+px('p-mrp','MRP (optional)',it.mrp)+'</div>'+(marginOf().m>0?'<label class="it6-auto"><input type="checkbox" id="f-sauto" '+(it.sAuto?'checked':'')+'> Auto selling price from the project margin ('+marginOf().m+'% on '+(marginOf().t==='cost'?'purchase cost':'selling price')+'). Untick, or type your own sale price, to keep it manual.</label>':'<p class="it6-hint">Tip: set a default profit margin in project settings (or the Margin button) to fill selling prices automatically.</p>')+'</div>'+
@@ -10750,7 +10737,7 @@ function saveAll(){const it=findItemById(S6.id),a=getItems();const name=$('f-nam
   const f=formItem(),old={pEx:it.pEx,sEx:it.sEx,mrp:it.mrp},oldName=it.name;const gstChanged=num(f.gst)!==num(it.gst);if(gstChanged){const cn=gstImpact(oldName);if(!confirm('GST for "'+oldName+'" changes from '+num(it.gst)+'% to '+num(f.gst)+'%.\n\nThis updates '+cn.p+' purchase line(s) (totals recalculated) and the profit basis of '+cn.b1+' first-bill line(s).\nTax invoices (2nd bills) already issued keep the GST they were issued with ('+cn.b2+' line(s)).\n\nOK = apply everywhere.  Cancel = keep the old GST.'))return}
   if(num(f.sEx)>0&&num(f.pEx)>0&&f.sEx<f.pEx)toast6('Saved with sale price below purchase price','warn');
   if(name!==oldName)renameEverywhere(oldName,name);
-  Object.assign(it,{name,category:$('f-cat').value,hsn:$('f-hsn').value.trim(),gst:f.gst,unit,kgPerUnit:kg,minStock:num($('f-min').value),shelfDays:num($('f-shelf').value),barcode:$('f-bar').value.trim(),notes:$('f-notes').value.trim(),pEx:f.pEx,pInc:f.pInc||incFromEx(f.pEx,f.gst),sEx:f.sEx,sInc:f.sInc||incFromEx(f.sEx,f.gst),mrp:f.mrp});
+  Object.assign(it,{name,category:$('f-cat').value,hsn:$('f-hsn').value.trim(),gst:f.gst,unit,kgPerUnit:kg,minStock:num($('f-min').value),barcode:$('f-bar').value.trim(),notes:$('f-notes').value.trim(),pEx:f.pEx,pInc:f.pInc||incFromEx(f.pEx,f.gst),sEx:f.sEx,sInc:f.sInc||incFromEx(f.sEx,f.gst),mrp:f.mrp});
   logPrice(it.id,'Purchase price (ex GST)',old.pEx,it.pEx,'Edited in item','');logPrice(it.id,'Sale price (ex GST)',old.sEx,it.sEx,'Edited in item','');logPrice(it.id,'MRP',old.mrp,it.mrp,'Edited in item','');it.gstAuto=false;it.sAuto=!!($('f-sauto')&&$('f-sauto').checked);
   document.querySelectorAll('.it6-t tr[data-c]').forEach(tr=>{const c=tr.dataset.c,ex=tr.querySelector('[data-k=ex]').value,inc=tr.querySelector('[data-k=inc]').value,ob=getBP(name,c),nEx=ex===''?0:num(ex);if(r2(nEx)!==r2(ob?ob.sEx:0))logPrice(it.id,'Sale price (ex GST) - batch',ob?ob.sEx:0,nEx,'Batch price',c);setBP(name,c,nEx,nEx?(inc===''?incFromEx(nEx,f.gst):num(inc)):0)});
   saveItems(a);if(gstChanged)propagateItemGst(name,f.gst);S6.view='list';S6.tab='edit';render6();window.scrollTo(0,0);if(!(num(f.sEx)>0&&num(f.pEx)>0&&f.sEx<f.pEx))toast6('Item saved: '+name)}
@@ -10783,7 +10770,7 @@ function batchEditDlg(old){const it=findItemById(S6.id),k=L(it.name),cur=batchDa
 function tStock(it){let h=warnBanner(it)+tStock_0(it);const bs=batchData(it.name);h+='<div class="it6-card2"><h3>Edit batches</h3><div class="it6-chips">'+bs.map(b=>{const w=(b.code==='(no batch)'||!b.expiry);return '<button class="it6-chip'+(w?' warnc':'')+'" data-a="beditb" data-c="'+E(b.code)+'"><i class="fa-solid '+(w?'fa-triangle-exclamation':'fa-pen')+'"></i> '+E(b.code)+(b.code!=='(no batch)'&&!b.expiry?' (no expiry)':'')+'</button>'}).join('')+'</div><p class="it6-hint">Tap a batch to fix its code or expiry. Use "(no batch)" to give old stock a batch code.</p></div>';return h}
 /* ---- extended click handling ---- */
 function click6(e){const b=e.target.closest('[data-a]');if(b){const a=b.dataset.a;
-  if(a==='plpdf')return plPdfDlg();if(a==='warnf'){S6.warn=!S6.warn;return render6()}if(a==='saveAll')return saveAll();if(a==='cancelEdit'){S6.view='list';render6();return}if(a==='setm')return applyMargin(num(b.dataset.v));
+  if(a==='delcard'){e.stopPropagation();return delItemDlg(b.dataset.id)}if(a==='plpdf')return plPdfDlg();if(a==='warnf'){S6.warn=!S6.warn;return render6()}if(a==='saveAll')return saveAll();if(a==='cancelEdit'){S6.view='list';render6();return}if(a==='setm')return applyMargin(num(b.dataset.v));
   if(a==='plEdit')return plEditDlg(b.dataset.id);if(a==='bpsug'||a==='bpclr')return bpAction(a,b.dataset.c);if(a==='gstall')return gstAllDlg();if(a==='margin')return marginDlg();if(a==='unitfix')return unitFixDlg();if(a==='glist')return globalListDlg();if(a==='setdef'){const mg=marginOf(),s=priceFromMargin(num($('p-ex').value),mg.m,mg.t);if(s>0){$('s-ex').value=s;$('s-inc').value=incFromEx(s,num($('f-gst').value));livePrices('s-ex');if($('f-sauto'))$('f-sauto').checked=true}return}if(a==='units')return unitsDlg();if(a==='beditb')return batchEditDlg(b.dataset.c);
   if(a==='open'){S6.view='detail';S6.id=b.dataset.id;S6.tab='edit';S6.hist='batch';render6();window.scrollTo(0,0);return}
   if(a==='tab'&&b.dataset.v==='history'){S6.hist=S6.hist||'batch'}}
@@ -10995,29 +10982,24 @@ function plPdfDlg(){const m=META();mdl('Price list PDF','<div class="it6-form">'
 function buildPriceListPdf(o){let items=getItems().filter(i=>num(i.sInc)>0&&(!o.cat||i.category===o.cat)&&(!o.stock||stockIn(i)>0));if(!items.length){toast6('No items with a sale price match these options','warn');return false}
   items.sort((a,b)=>L(a.category).localeCompare(L(b.category))||L(a.name).localeCompare(L(b.name)));
   const h1=document.querySelector('body>header h1'),hp=document.querySelector('body>header p'),firm=h1?h1.textContent.trim():'',sub=hp?hp.textContent.trim():'',date=new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});
-  const th=(t,al)=>'<th style="background:#1e1b4b;color:#fff;padding:7px 6px;font-size:11px;text-align:'+(al||'left')+'">'+t+'</th>',cols=[th('#','center'),th('Item'),th('Unit','center')];if(o.mode!=='ex')cols.push(th('Price incl. GST (\u20B9)','right'));if(o.mode!=='inc')cols.push(th('Price excl. GST (\u20B9)','right'));if(o.more){cols.push(th('GST %','center'),th('HSN','center'),th('MRP (\u20B9)','right'))}
-  const span=cols.length;let cat='',n=0,rows='';items.forEach(i=>{if(i.category!==cat){cat=i.category;rows+='<tr><td colspan="'+span+'" style="background:#eef2ff;color:#312e81;font-weight:800;padding:6px;font-size:11px;border:1px solid #c7d2fe">'+E(cat)+'</td></tr>'}n++;const td=(v,al)=>'<td style="padding:6px;border:1px solid #cbd5e1;font-size:11px;text-align:'+(al||'left')+'">'+v+'</td>';
-    rows+='<tr style="page-break-inside:avoid">'+td(n,'center')+td(E(i.name))+td(E(i.unit),'center')+(o.mode!=='ex'?td('<b>'+r2(i.sInc).toFixed(2)+'</b>','right'):'')+(o.mode!=='inc'?td(r2(i.sEx).toFixed(2),'right'):'')+(o.more?td(num(i.gst)+'%','center')+td(E(i.hsn||'-'),'center')+td(num(i.mrp)>0?r2(i.mrp).toFixed(2):'-','right'):'')+'</tr>'});
-  const html='<div style="font-family:Arial,sans-serif;color:#0f172a;padding:6px;width:100%"><div style="text-align:center;border-bottom:3px solid #1e1b4b;padding-bottom:8px;margin-bottom:10px"><div style="font-size:20px;font-weight:900;color:#1e1b4b">'+E(firm)+'</div><div style="font-size:10px;color:#475569">'+E(sub)+'</div><div style="font-size:15px;font-weight:800;margin-top:6px">'+E(o.title)+'</div><div style="font-size:10px;color:#64748b">'+date+(o.cat?' \u00B7 '+E(o.cat):'')+'</div></div><table style="width:100%;border-collapse:collapse"><thead><tr>'+cols.join('')+'</tr></thead><tbody>'+rows+'</tbody></table><div style="font-size:9px;color:#64748b;margin-top:8px">Prices per unit shown. GST as applicable. Prices subject to change without notice.</div></div>';
-  const fname='Price_List_'+today()+'.pdf';
-  const fallback=()=>{const w=window.open('','_blank');if(!w){toast6('Allow pop-ups to print / save as PDF','warn');return}w.document.write('<html><head><title>'+fname+'</title></head><body>'+html+'</body></html>');w.document.close();setTimeout(()=>w.print(),400)};
-  if(window.html2pdf){const wrap=document.createElement('div');wrap.style.cssText='position:absolute;left:0;top:0;z-index:-1;width:760px;background:#fff';wrap.innerHTML=html;document.body.appendChild(wrap);
-    try{html2pdf().set({margin:[8,8,10,8],filename:fname,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,windowWidth:760},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:'tr'}}).from(wrap).save().then(()=>{wrap.remove();toast6('Price list PDF downloaded')}).catch(()=>{wrap.remove();fallback()})}catch(e){wrap.remove();fallback()}}else fallback();
-  return true}
+  const h=['#','Item','Unit'],w=[7,70,14],a=['l','l','l'];if(o.mode!=='ex'){h.push('Price incl. GST (Rs)');w.push(28);a.push('r')}if(o.mode!=='inc'){h.push('Price excl. GST (Rs)');w.push(28);a.push('r')}if(o.more){h.push('GST %','HSN','MRP (Rs)');w.push(12,16,18);a.push('r','l','r')}
+  let cat='',n=0;const rows=[];items.forEach(i=>{if(i.category!==cat){cat=i.category;rows.push(String(cat))}n++;const r=[n,i.name,i.unit];if(o.mode!=='ex')r.push(r2(i.sInc).toFixed(2));if(o.mode!=='inc')r.push(r2(i.sEx).toFixed(2));if(o.more)r.push(num(i.gst)+'%',i.hsn||'-',num(i.mrp)>0?r2(i.mrp).toFixed(2):'-');rows.push(r)});
+  exportPdf([{k:'title',t:firm,sub:o.title,date:(sub?sub+' | ':'')+date+(o.cat?' | '+o.cat:'')},{k:'table',h,w,a,rows},{k:'note',t:'Prices per unit shown. GST as applicable. Prices subject to change without notice.'}],'Price_List_'+today()+'.pdf');return true}
 window.aarnaPlPdf=buildPriceListPdf;
 /* ---- profit: round off share ---- */
 function billProfit(b){const p=billProfit_0(b),ro=num(b.roundOff);if(!ro||!(p.rev>0))return p;const t1=String(b.type)!=='2',base=p.rev;let tot=0;p.lines.forEach(l=>{const part=l.rev/base,gr=l.rev>0?l.gstAmt/l.rev:0,add=t1?ro*part/(1+gr):ro*part;l.rev+=add;l.profit=l.rev-l.cost;l.margin=l.rev>0?l.profit/l.rev*100:0;tot+=add});p.rev+=tot;p.profit=p.rev-p.cost;p.net=p.rev-p.cost+p.retImpact;p.margin=p.rev>0?p.net/p.rev*100:0;p.roundOff=ro;return p}
 /* ---- customer ID ---- */
 const KGC='aarna_global_customers';
-const gcGet=()=>{const o=jg(KGC,null);return o&&Array.isArray(o.list)?o:{seq:0,list:[]}};
-const ckey=n=>L(n).replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+const gcGet=()=>{const o=jg(KGC,null);if(!(o&&Array.isArray(o.list)))return{seq:0,list:[]};let ch=false;o.list.forEach(e=>{const k=ckey(e.name);if(e.key!==k&&!o.list.some(x=>x!==e&&x.key===k)){e.key=k;ch=true}});if(ch)js(KGC,o);return o};
+const ckey=n=>L(n).replace(/[^a-z0-9]+/g,' ').trim();
 const gcFindById=id=>gcGet().list.find(x=>x.id===id);
-function cidFor(name,phone,addr,gstin,create){if(create===undefined)create=true;let _new=false;const k=ckey(name);if(!k)return '';const g=gcGet();let e=g.list.find(x=>x.key===k);
-  if(!e){if(!create)return '';g.seq=(g.seq||0)+1;e={id:'Cx-'+String(g.seq).padStart(4,'0'),key:k,name:String(name).trim(),phone:'',address:'',gstin:''};g.list.push(e);_new=true}
-  let ch=!!_new;const sv=(f,v)=>{v=String(v==null?'':v).trim();if(v&&e[f]!==v){e[f]=v;ch=true}};sv('phone',phone);sv('address',addr);sv('gstin',String(gstin||'').toUpperCase());if(ch)js(KGC,g);return e.id}
-function custIdMigrate(){const cs=getDB(KEY_CUSTOMERS);let ch=false;cs.forEach(c=>{if(!c||!c.name)return;const id=cidFor(c.name,c.phone,c.address,c.gstin);if(c.cid!==id){c.cid=id;ch=true}});if(ch)setDB(KEY_CUSTOMERS,cs);
-  const B=getDB(KEY_BILLS);let bc=false;B.forEach(b=>{if(!b.customerName)return;const id=cidFor(b.customerName,b.customerPhone,b.customerAddress,b.customerGstin);if(b.customerId!==id){b.customerId=id;bc=true}});if(bc)setDB(KEY_BILLS,B);
-  const cs2=getDB(KEY_CUSTOMERS);let add=false;const have=new Set(cs2.map(c=>ckey(c.name)));B.forEach(b=>{const k=ckey(b.customerName);if(k&&!have.has(k)){have.add(k);cs2.push({name:b.customerName,phone:b.customerPhone||'',address:b.customerAddress||'',gstin:b.customerGstin||'',cid:b.customerId});add=true}});if(add)setDB(KEY_CUSTOMERS,cs2)}
+function cidFor(name,phone,addr,gstin,create,fill){if(create===undefined)create=true;let _new=false;const k=ckey(name);if(!k)return '';const g=gcGet();let e=g.list.find(x=>x.key===k);
+  if(!e){if(!create)return '';do{g.seq=(g.seq||0)+1}while(g.list.some(x=>x.id==='Cx-'+String(g.seq).padStart(4,'0')));e={id:'Cx-'+String(g.seq).padStart(4,'0'),key:k,name:String(name).trim(),phone:'',address:'',gstin:''};g.list.push(e);_new=true}
+  let ch=!!_new;const sv=(f,v)=>{v=String(v==null?'':v).trim();if(v&&(fill?!e[f]:e[f]!==v)){e[f]=v;ch=true}};sv('phone',phone);sv('address',addr);sv('gstin',String(gstin||'').toUpperCase());if(ch)js(KGC,g);return e.id}
+function custIdMigrate(){const cs=getDB(KEY_CUSTOMERS);let ch=false;cs.forEach(c=>{if(!c||!c.name)return;const id=cidFor(c.name,c.phone,c.address,c.gstin,true,true);if(c.cid!==id){c.cid=id;ch=true}const e=gcGet().list.find(x=>x.id===id);if(e)['phone','address','gstin'].forEach(f=>{if(e[f]&&c[f]!==e[f]){c[f]=e[f];ch=true}})});if(ch)setDB(KEY_CUSTOMERS,cs);
+  const B=getDB(KEY_BILLS);let bc=false;B.forEach(b=>{if(!b.customerName)return;const id=cidFor(b.customerName,b.customerPhone,b.customerAddress,b.customerGstin,true,true);if(b.customerId!==id){b.customerId=id;bc=true}});if(bc)setDB(KEY_BILLS,B);
+  const cs2=getDB(KEY_CUSTOMERS);let add=false;const have=new Set(cs2.map(c=>ckey(c.name)));B.forEach(b=>{const k=ckey(b.customerName);if(k&&!have.has(k)){have.add(k);const e=gcGet().list.find(x=>x.id===b.customerId)||{};cs2.push({name:b.customerName,phone:e.phone||b.customerPhone||'',address:e.address||b.customerAddress||'',gstin:e.gstin||b.customerGstin||'',cid:b.customerId});add=true}});if(add)setDB(KEY_CUSTOMERS,cs2)}
+
 const orgc=window.registerGlobalCustomer;
 if(typeof orgc==='function')window.registerGlobalCustomer=function(name,phone,address,gstin){const r=orgc.apply(this,arguments);try{if(name&&String(name).trim()){const id=cidFor(name,phone,address,gstin),cs=getDB(KEY_CUSTOMERS),c=cs.find(x=>ckey(x.name)===ckey(name));if(c&&c.cid!==id){c.cid=id;setDB(KEY_CUSTOMERS,cs)}}}catch(e){console.error(e)}return r};
 function cidBadge(){let b=$('bill-cid');const inp=$('bill-cust-name');if(!inp)return;if(!b){b=document.createElement('div');b.id='bill-cid';b.className='cid-badge';inp.insertAdjacentElement('afterend',b)}const nm=inp.value.trim();if(!nm){b.innerHTML='';return}const e=gcGet().list.find(x=>x.key===ckey(nm));
@@ -11038,6 +11020,237 @@ if(typeof oeb6==='function')window.editBill=function(id){const r=oeb6.apply(this
 
 const opmc=window.previewBillModal;
 if(typeof opmc==='function')window.previewBillModal=function(id){const r=opmc.apply(this,arguments);try{const b=getDB(KEY_BILLS).find(x=>String(x.id)===String(id)),el=$('pm-cust-name');if(b&&el){const cid=b.customerId||cidFor(b.customerName,'','','',false);if(cid)el.innerText=b.customerName+'  ('+cid+')'}}catch(e){}return r};
+
+
+/* ===== v28: expiry display, insights, save pipeline ===== */
+function expiryList(){const out=[],t=today();getItems().forEach(i=>batchData(i.name).forEach(b=>{if(b.code==='(no batch)'||!b.expiry||b.available<=0.0001)return;out.push({name:i.name,unit:i.unit,code:b.code,expiry:b.expiry,days:dd(b.expiry,t),qty:b.available})}));return out.sort((a,b)=>a.days-b.days)}
+function expiryOf(it){const t=today();const b=batchData(it.name).filter(x=>x.code!=='(no batch)'&&x.expiry&&x.available>0.0001).sort((a,c)=>a.expiry.localeCompare(c.expiry))[0];if(!b)return null;return{code:b.code,expiry:b.expiry,days:dd(b.expiry,t),qty:b.available}}
+const daysTxt=d=>d<0?'expired '+(-d)+' day'+(-d===1?'':'s')+' ago':d===0?'expires today':d+' day'+(d===1?'':'s')+' left';
+function expLine(i){const e=expiryOf(i);if(!e)return '';const cls=e.days<0?'r':e.days<=30?'a':'g';return '<div class="it6-exp '+cls+'"><i class="fa-solid fa-hourglass-half"></i> Expiry '+E(fmtD(e.expiry))+' \u00B7 '+daysTxt(e.days)+' <small>(batch '+E(e.code)+')</small></div>'}
+function expHead(it){const e=expiryOf(it);return e?' \u00B7 Expiry '+E(fmtD(e.expiry))+' ('+daysTxt(e.days)+')':''}
+function refreshAfterSave(){try{renderPurchaseTable()}catch(e){}try{renderDashboard()}catch(e){}try{renderSavedBills&&renderSavedBills()}catch(e){}try{if(sec6&&!sec6.classList.contains('hidden'))render6()}catch(e){}}
+function expiryCard(){const c=$('ai-insights-grid');if(!c||$('ai-exp27'))return;const list=expiryList(),near=list.filter(x=>x.days<=30),expd=list.filter(x=>x.days<0),d=document.createElement('div');d.id='ai-exp27';d.className='bg-white/10 rounded-lg p-2.5 border border-white/10 text-xs';
+  if(near.length){const top=near.slice(0,2).map(x=>x.name+' ('+daysTxt(x.days)+')').join(', ');d.innerHTML='<div class="font-bold text-orange-300 flex items-center mb-0.5"><i class="fa fa-hourglass-end mr-1"></i> Near Expiry Alert</div><p class="text-white font-bold text-xs">'+near.length+' batch(es) within 30 days'+(expd.length?' \u00B7 '+expd.length+' expired':'')+'</p><p class="text-indigo-200 mt-0.5 text-[11px]">'+E(top)+'. Sell these first or offer a discount.</p><button type="button" onclick="switchTab(\'items\')" class="mt-1.5 text-[11px] font-bold text-amber-300 underline">Open items</button>'}
+  else if(list.length){const n=list[0];d.innerHTML='<div class="font-bold text-emerald-300 flex items-center mb-0.5"><i class="fa fa-check-circle mr-1"></i> Expiry Healthy</div><p class="text-white font-bold text-xs">Nothing expires in 30 days</p><p class="text-indigo-200 mt-0.5 text-[11px]">Next: '+E(n.name)+' on '+E(fmtD(n.expiry))+' ('+daysTxt(n.days)+').</p>'}
+  else{d.innerHTML='<div class="font-bold text-sky-300 flex items-center mb-0.5"><i class="fa fa-hourglass-half mr-1"></i> Expiry Tracking</div><p class="text-indigo-200 text-[11px]">Add batch no. and expiry date on purchase lines to get near-expiry alerts here.</p>'}
+  c.appendChild(d)}
+const oai6=window.renderOfflineAI;
+if(typeof oai6==='function')window.renderOfflineAI=function(){const r=oai6.apply(this,arguments);try{expiryCard()}catch(e){console.error(e)}return r};
+function insightsExpiry(){const t=$('tab-insights');if(!t||!t.children.length||t.querySelector('#exp27'))return;const list=expiryList().filter(x=>x.days<=60).slice(0,12);
+  const rows=list.map(x=>tr6([E(x.name),E(x.code),E(fmtD(x.expiry)),'<b class="'+(x.days<0?'neg':x.days<=30?'warn':'pos')+'">'+daysTxt(x.days)+'</b>',r3(x.qty)+' '+E(x.unit)]));
+  t.insertAdjacentHTML('afterbegin','<div id="exp27" class="it6-card2" style="margin-bottom:10px"><h3><i class="fa-solid fa-hourglass-end"></i> Near-expiry stock (next 60 days)</h3>'+(list.length?tbl6(['Item','Batch','Expiry date','Remaining','Qty'],rows)+'<p class="it6-hint">Sell the earliest-expiry batch first. Dates come from the expiry you enter on each purchase line.</p>':'<div class="it6-ins good">No stock is expiring in the next 60 days.'+(expiryList().length?'':' Add batch no. and expiry date on purchases to track this.')+'</div>')+'</div>')}
+function watchInsights(){const t=$('tab-insights');if(!t||t.__w27)return;t.__w27=1;new MutationObserver(()=>{clearTimeout(insightsExpiry.t);insightsExpiry.t=setTimeout(()=>{try{insightsExpiry()}catch(e){}},80)}).observe(t,{childList:true})}
+const osw28=window.switchTab;window.switchTab=function(t){const r=osw28.apply(this,arguments);if(t==='insights'){setTimeout(()=>{try{watchInsights();insightsExpiry()}catch(e){}},500);setTimeout(()=>{try{watchInsights();insightsExpiry()}catch(e){}},1300)}return r};
+
+
+function claimItc(){return (jg(K.meta,{}).claimItc)!==false}
+function inRatio(name,batch){try{if(batch){const b=batchData(name).find(x=>x.code===batch);if(b&&b.rateEx>0)return b.rateInc/b.rateEx}const f=findItem(name);return 1+num(f&&f.gst)/100}catch(e){return 1}}
+function undeleteNames(names){const m=jg(K.meta,{}),d=m.deleted||[];if(!d.length)return;const ks=new Set(names.map(L)),keep=d.filter(x=>!ks.has(x));if(keep.length!==d.length){m.deleted=keep;js(K.meta,m)}}
+function delItemDlg(id){const it=findItemById(id);if(!it)return;const k=L(it.name),nb=getDB(KEY_BILLS).filter(b=>(b.items||[]).some(x=>L(x.name)===k)).length,np=getDB(KEY_PURCHASES).filter(p=>(p.items||[]).some(x=>L(x.name)===k)).length,nr=getDB(KEY_RETURNS).filter(r=>L(r.item)===k).length;
+  mdl('Delete item','<div class="it6-ins warn"><b>'+E(it.name)+'</b> will be removed from your item list.</div><p class="it6-hint">It is used in '+nb+' bill(s), '+np+' purchase(s) and '+nr+' return(s). Current stock: '+r3(stockIn(it))+' '+E(it.unit)+'. Those bills, purchases and returns are <b>not</b> deleted, so your accounts stay correct. If you use this name again in a new purchase or bill, the item is created again.</p>',()=>{deleteItemNow(id)},'Delete item')}
+function deleteItemNow(id){const it=findItemById(id);if(!it)return false;const k=L(it.name);saveItems(getItems().filter(x=>x.id!==id));const m=jg(K.meta,{});m.deleted=[...new Set([...(m.deleted||[]),k])];js(K.meta,m);
+  try{js(K.plog,jg(K.plog,[]).filter(x=>x.itemId!==id))}catch(e){}try{setDB(KEY_ITEM_MASTER,getDB(KEY_ITEM_MASTER).filter(x=>L(typeof x==='string'?x:x.name)!==k))}catch(e){}try{const h=getDB(KEY_HIDDEN_ITEM_SUGGESTIONS);if(!h.some(x=>L(x)===k)){h.push(it.name);setDB(KEY_HIDDEN_ITEM_SUGGESTIONS,h)}}catch(e){}
+  try{if(typeof syncGlobalMasters==='function')syncGlobalMasters()}catch(e){}S6.view='list';toast6('Item deleted');render6();return true}
+function lastPurchaseLine(name){const k=L(name);let best=null;getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(x=>{if(L(x.name)!==k)return;const key=String(p.date)+'|'+String(p.id);if(!best||key>=best.key)best={key,batch:x.batch||'',expiry:x.expiry||''}}));return best}
+function prefillBatchExp(tr,it){const lb=lastPurchaseLine(it.name);if(!lb)return;const b=tr.querySelector('.pur-item-batch'),x=tr.querySelector('.pur-item-expiry');if(b&&!b.value&&lb.batch){b.value=lb.batch;b.classList.add('pre27');b.title='Filled from the last purchase. You can change it.'}if(x&&!x.value&&lb.expiry){x.value=lb.expiry;x.classList.add('pre27');x.title='Filled from the last purchase. You can change it.'}}
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('pre27'))e.target.classList.remove('pre27')},true);
+function flush6(){_it=null;_itv=0;_bc=new Map();_sm=null;_pa=null;_gen++}
+let _ipDone={};function inProject(pid,fn){const w=window.__aarnaWithProject;if(!pid||!w)return fn();return w(pid,()=>{const cur=true;flush6();if(!_ipDone[pid]){_ipDone[pid]=1;try{migrate();freezeOldBills()}catch(e){console.error(e)}}try{return fn()}finally{}});}
+window.aarnaInvoiceBasis=function(data,from,to,basis){const pid=data&&data.__pid;const r=inProject(pid,()=>{const ok=d=>(!from||String(d)>=from)&&(!to||String(d)<=to),incl=basis==='inclusive';let rev=0,gst=0,cost=0,retRev=0,retGst=0,retCost=0;const items={},months={};
+  const it=(n)=>items[L(n)]=items[L(n)]||{name:n,qtySold:0,sales:0,returnSales:0,cogs:0,returnQty:0};
+  getDB(KEY_BILLS).filter(b=>ok(b.date)).forEach(b=>{const p=billProfit(b),mk=String(b.date||'').slice(0,7)||'Undated';rev+=p.rev;gst+=p.gst;cost+=p.cost;retRev+=p.retRev;retGst+=p.retGst;retCost+=p.retCost;
+    const m=months[mk]=months[mk]||{sales:0,salesReturns:0,cogs:0,gstIn:0};m.sales+=p.rev+(incl?p.gst:0);m.salesReturns+=p.retRev+(incl?p.retGst:0);m.cogs+=p.cost-p.retCost;m.gstIn+=incl?(p.gst-p.retGst):0;
+    p.lines.forEach(l=>{const o=it(l.name);o.qtySold+=l.qty;o.sales+=l.rev;o.cogs+=l.cost});p.rets.forEach(x=>{const o=it(x.name);o.returnQty+=x.qty;o.returnSales+=x.rvEx;o.cogs-=x.cost})});
+  const products=Object.values(items).map(o=>{const net=o.sales-o.returnSales,cg=Math.max(0,o.cogs),profit=net-cg;return Object.assign({},o,{netSales:net,cogs:cg,profit,margin:net?profit/net*100:0})}).sort((a,b)=>b.profit-a.profit);
+  return{grossSales:rev+(incl?gst:0),salesReturnInvoice:retRev+(incl?retGst:0),cogs:cost-retCost,gstInSales:incl?gst-retGst:0,products,months}});if(pid)flush6();return r};
+
+
+/* ================= v29: Customer Details (all projects) ================= */
+function projectList(){try{const r=JSON.parse(window.__aarnaNativeStorage.get.call(localStorage,'aarna_projects_registry_v1'));return(r.projects||[]).map(p=>({id:p.id,name:p.name||p.id}))}catch(e){return[{id:'kpg-masala',name:'KPG Masala'}]}}
+let secCD=null;const CD={view:'list',cid:'',tab:'ledger',q:'',proj:'',from:'',to:'',prod:'',data:null};
+function shellCD(){if(secCD)return;const main=document.querySelector('main');if(!main)return;secCD=document.createElement('section');secCD.id='tab-custdetails';secCD.className='space-y-3 hidden';main.appendChild(secCD);secCD.addEventListener('click',cdClick);secCD.addEventListener('input',cdInput);secCD.addEventListener('change',cdInput)}
+function cdLoad(){const map=new Map(),projs=projectList();
+  projs.forEach(pr=>inProject(pr.id,()=>{try{custIdMigrate()}catch(e){}
+    const bills=getDB(KEY_BILLS),pays=getDB(KEY_PAYMENTS),rets=getDB(KEY_RETURNS),custs=getDB(KEY_CUSTOMERS);
+    const get=(name,cid)=>{const id=cidFor(name,'','','',true,true)||cid;let c=map.get(id);if(!c){c={cid:id,name:String(name).trim(),phone:'',address:'',gstin:'',projs:new Set(),rows:[],lines:[],rets:[],profit:0,bills:0};map.set(id,c)}return c};
+    custs.forEach(cu=>{if(!cu||!cu.name)return;const c=get(cu.name,cu.cid);c.projs.add(pr.name);['phone','address','gstin'].forEach(f=>{if(cu[f]&&!c[f])c[f]=cu[f]})});
+    bills.forEach(b=>{if(!b.customerName)return;const c=get(b.customerName,b.customerId),t2=String(b.type)==='2';c.projs.add(pr.name);c.bills++;let pf=0;try{pf=billProfit(b).net}catch(e){}c.profit+=pf;
+      c.rows.push({d:b.date,o:1,proj:pr.name,ref:b.invoiceNo,t:'Sale - '+(t2?'2nd bill (tax invoice)':'1st bill'),dr:getBillActualSaleTotal(b),cr:0});
+      (b.items||[]).forEach(it=>c.lines.push({d:b.date,proj:pr.name,inv:b.invoiceNo,name:it.name,qty:it.qtyDisplay!=null?num(it.qtyDisplay):num(it.qty),unit:it.qtyUnit||'KG',rate:it.displayRate!=null?num(it.displayRate):num(it.rate),gst:t2?num(it.igst):0,amount:num(it.total)||num(it.qty)*num(it.rate),batch:it.batch||''}))});
+    pays.forEach(p=>{if(!p.customerName)return;const c=get(p.customerName);c.projs.add(pr.name);c.rows.push({d:p.date,o:2,proj:pr.name,ref:p.invoiceNo||'On account',t:'Payment received ('+(p.mode||'')+')',dr:0,cr:num(p.amount)})});
+    rets.filter(r=>r.type==='sale').forEach(r=>{const nm=r.party||r.customer;if(!nm)return;const c=get(nm);c.projs.add(pr.name);c.rows.push({d:r.date,o:3,proj:pr.name,ref:r.invoiceNo,t:'Sales return - '+r.item+' ('+retQtyTxt(r)+')',dr:0,cr:num(r.returnValue)});c.rets.push({d:r.date,proj:pr.name,inv:r.invoiceNo,item:r.item,qty:retQtyTxt(r),value:num(r.returnValue)})})}));
+  flush6();const g=gcGet(),out=[...map.values()];
+  out.forEach(c=>{const e=g.list.find(x=>x.id===c.cid);if(e){c.name=e.name||c.name;['phone','address','gstin'].forEach(f=>{if(e[f])c[f]=e[f]})}c.rows.sort((a,b)=>String(a.d).localeCompare(String(b.d))||a.o-b.o);let bal=0;c.rows.forEach(r=>{bal+=r.dr-r.cr;r.bal=bal});c.bal=bal;c.sales=c.rows.reduce((a,r)=>a+r.dr,0);c.recv=c.rows.filter(r=>r.o===2).reduce((a,r)=>a+r.cr,0);c.retv=c.rows.filter(r=>r.o===3).reduce((a,r)=>a+r.cr,0);c.projs=[...c.projs]});
+  return out.sort((a,b)=>L(a.name).localeCompare(L(b.name)))}
+const cdFind=id=>(CD.data||[]).find(c=>c.cid===id);
+function renderCD(){shellCD();if(!secCD)return;if(!CD.data)CD.data=cdLoad();if(CD.view==='detail'&&!cdFind(CD.cid))CD.view='list';secCD.innerHTML='<div class="it6">'+(CD.view==='list'?cdList():cdDetail())+'</div>'}
+function cdList(){const projs=projectList(),q=L(CD.q);let rows=CD.data.filter(c=>(!CD.proj||c.projs.includes(CD.proj))&&(!q||L(c.name).includes(q)||L(c.cid).includes(q)||L(c.phone).includes(q)));
+  const tot=rows.reduce((a,c)=>a+c.bal,0);
+  return '<div class="it6-dh"><button class="it6-back" onclick="switchTab(\'projectSelect\')" title="Home"><i class="fa-solid fa-house"></i></button><div style="flex:1"><h2>Customer Details</h2><p>All customers of all projects in one place \u00B7 '+rows.length+' customer(s) \u00B7 to receive '+inr0(tot)+'</p></div><button class="it6-b" data-c="refresh"><i class="fa-solid fa-rotate"></i></button></div>'+
+  '<div class="it6-card2"><div class="it6-form">'+fld('Find a customer','<input id="cd-q" type="search" placeholder="Name, ID (Cx-0001) or mobile" value="'+E(CD.q)+'">','wide')+fld('Project','<select id="cd-proj"><option value="">All projects</option>'+projs.map(p=>'<option '+(CD.proj===p.name?'selected':'')+'>'+E(p.name)+'</option>').join('')+'</select>')+'</div></div>'+
+  '<div class="it6-tw"><table class="it6-t cdlist"><thead><tr><th>ID</th><th>Customer</th><th>Mobile</th><th>Projects</th><th>Bills</th><th>Total sales</th><th>Received</th><th>To receive</th></tr></thead><tbody>'+(rows.map(c=>'<tr data-c="open" data-id="'+E(c.cid)+'" style="cursor:pointer"><td data-label="ID"><b>'+E(c.cid)+'</b></td><td data-label="Customer" class="cdn"><b>'+E(c.name)+'</b></td><td data-label="Mobile">'+E(c.phone||'-')+'</td><td data-label="Projects">'+E(c.projs.join(', '))+'</td><td data-label="Bills">'+c.bills+'</td><td data-label="Total sales">'+inr0(c.sales)+'</td><td data-label="Received">'+inr0(c.recv)+'</td><td data-label="To receive"><b class="'+(c.bal>0.5?'neg':'pos')+'">'+inr0(c.bal)+'</b></td></tr>').join('')||'<tr><td colspan="8" class="it6-none">No customers found</td></tr>')+'</tbody></table></div>'}
+function cdFilterRows(c){return c.rows.filter(r=>(!CD.proj||r.proj===CD.proj)&&(!CD.from||String(r.d)>=CD.from)&&(!CD.to||String(r.d)<=CD.to))}
+function cdProducts(c){const m={};c.lines.forEach(l=>{const o=m[L(l.name)]=m[L(l.name)]||{name:l.name,qty:0,amt:0,inv:new Set(),last:'',rate:0,unit:l.unit};o.qty+=l.qty;o.amt+=l.amount;o.inv.add(l.inv);if(String(l.d)>=o.last){o.last=l.d;o.rate=l.rate}});return Object.values(m).sort((a,b)=>b.amt-a.amt)}
+function cdDetail(){const c=cdFind(CD.cid),projs=projectList();const tabs=[['ledger','Ledger'],['products','Products'],['returns','Returns'],['profit','Profit'],['details','Details & ID']];
+  const head='<div class="it6-dh"><button class="it6-back" data-c="back"><i class="fa-solid fa-arrow-left"></i></button><div style="flex:1;min-width:0"><h2>'+E(c.name)+'</h2><p><b>'+E(c.cid)+'</b>'+(c.phone?' \u00B7 '+E(c.phone):'')+(c.gstin?' \u00B7 GST '+E(c.gstin):'')+' \u00B7 '+E(c.projs.join(', '))+'</p></div><span class="it6-tag '+(c.bal>0.5?'r':'g')+'">'+(c.bal>0.5?'Owes '+inr0(c.bal):'Settled')+'</span></div>';
+  const kp='<div class="pt6-kp"><div><small>Total sales</small><b>'+inr0(c.sales)+'</b></div><div><small>Received</small><b>'+inr0(c.recv)+'</b></div><div><small>Returns</small><b>'+inr0(c.retv)+'</b></div><div><small>To receive</small><b class="'+(c.bal>0.5?'neg':'pos')+'">'+inr0(c.bal)+'</b></div></div>';
+  const pdfs='<div class="it6-act"><select id="cd-pdfproj" style="border:1.5px solid #cbd5e1;border-radius:10px;padding:8px;font-size:12px;flex:1 1 200px"><option value="">Ledger of all projects (project-wise)</option>'+c.projs.map(p=>'<option value="'+E(p)+'">Ledger of '+E(p)+' only</option>').join('')+'</select><button class="it6-b p" data-c="pdfall"><i class="fa-solid fa-file-pdf"></i> Download ledger PDF</button><button class="it6-b g2" data-c="wa"><i class="fa-brands fa-whatsapp"></i> Share</button></div>';
+  const tb='<div class="it6-tabs">'+tabs.map(t=>'<button class="it6-tab '+(CD.tab===t[0]?'on':'')+'" data-c="tab" data-v="'+t[0]+'"><span>'+t[1]+'</span></button>').join('')+'</div>';
+  let body='';
+  if(CD.tab==='ledger'){const rows=cdFilterRows(c);let open=0;if(CD.from){const before=c.rows.filter(r=>(!CD.proj||r.proj===CD.proj)&&String(r.d)<CD.from);open=before.reduce((a,r)=>a+r.dr-r.cr,0)}let bal=open;const dr=rows.reduce((a,r)=>a+r.dr,0),cr=rows.reduce((a,r)=>a+r.cr,0);
+    body=cdProjSummary(c)+'<div class="it6-card2"><div class="it6-form">'+fld('Project','<select id="cd-lproj"><option value="">All projects</option>'+projs.map(p=>'<option '+(CD.proj===p.name?'selected':'')+'>'+E(p.name)+'</option>').join('')+'</select>')+fld('From','<input id="cd-from" type="date" value="'+E(CD.from)+'">')+fld('To','<input id="cd-to" type="date" value="'+E(CD.to)+'">')+'</div></div>'+
+    '<div class="it6-tw"><table class="it6-t"><thead><tr><th>Date</th><th>Project</th><th>Invoice / ref</th><th>Particulars</th><th>Sale (Dr)</th><th>Received (Cr)</th><th>Balance</th></tr></thead><tbody>'+(CD.from&&open?'<tr><td></td><td></td><td></td><td><i>Balance brought forward</i></td><td></td><td></td><td><b>'+inr0(open)+'</b></td></tr>':'')+rows.map(r=>{bal+=r.dr-r.cr;return '<tr><td>'+E(r.d)+'</td><td>'+E(r.proj)+'</td><td><b>'+E(r.ref)+'</b></td><td>'+E(r.t)+'</td><td>'+(r.dr?inr0(r.dr):'')+'</td><td>'+(r.cr?inr0(r.cr):'')+'</td><td><b>'+inr0(bal)+'</b></td></tr>'}).join('')+(rows.length?'<tr><td colspan="4"><b>Total / closing</b></td><td><b>'+inr0(dr)+'</b></td><td><b>'+inr0(cr)+'</b></td><td><b class="'+(bal>0.5?'neg':'pos')+'">'+inr0(bal)+'</b></td></tr>':'<tr><td colspan="7" class="it6-none">No entries</td></tr>')+'</tbody></table></div>'}
+  else if(CD.tab==='products'){if(CD.prod){const ls=c.lines.filter(l=>L(l.name)===L(CD.prod)).sort((a,b)=>String(a.d).localeCompare(String(b.d))),rs=c.rets.filter(r=>L(r.item)===L(CD.prod));const q=ls.reduce((a,l)=>a+l.qty,0),am=ls.reduce((a,l)=>a+l.amount,0);
+      body='<div class="it6-act"><button class="it6-b" data-c="prodback"><i class="fa-solid fa-arrow-left"></i> All products</button><b>'+E(CD.prod)+'</b><button class="it6-b" data-c="pdfprod"><i class="fa-solid fa-file-pdf"></i> This product ledger PDF</button></div>'+tbl6(['Date','Project','Invoice','Batch','Qty','Rate','GST','Amount'],ls.map(l=>tr6([E(l.d),E(l.proj),'<b>'+E(l.inv)+'</b>',E(l.batch||'-'),r3(l.qty)+' '+E(l.unit),inr(l.rate),l.gst?l.gst+'%':'-',inr0(l.amount)])).concat(ls.length?[tr6(['<b>Total</b>','','','','<b>'+r3(q)+'</b>','','','<b>'+inr0(am)+'</b>'])]:[]))+(rs.length?'<h4 style="margin:10px 0 4px">Returns of this product</h4>'+tbl6(['Date','Project','Invoice','Qty','Value'],rs.map(r=>tr6([E(r.d),E(r.proj),E(r.inv),E(r.qty),inr0(r.value)]))):'')}
+    else body='<p class="it6-hint">Tap a product to see its separate ledger for this customer.</p>'+'<div class="it6-tw"><table class="it6-t"><thead><tr><th>Product</th><th>Qty</th><th>Amount</th><th>Invoices</th><th>Last rate</th><th>Last sold</th></tr></thead><tbody>'+(cdProducts(c).map(p=>'<tr data-c="prod" data-n="'+E(p.name)+'" style="cursor:pointer"><td><b>'+E(p.name)+'</b></td><td>'+r3(p.qty)+' '+E(p.unit)+'</td><td>'+inr0(p.amt)+'</td><td>'+p.inv.size+'</td><td>'+inr(p.rate)+'</td><td>'+E(p.last)+'</td></tr>').join('')||'<tr><td colspan="6" class="it6-none">No products yet</td></tr>')+'</tbody></table></div>'}
+  else if(CD.tab==='returns'){body=tbl6(['Date','Project','Invoice','Item','Qty','Value'],c.rets.map(r=>tr6([E(r.d),E(r.proj),'<b>'+E(r.inv)+'</b>',E(r.item),E(r.qty),inr0(r.value)])))}
+  else if(CD.tab==='profit'){body='<div class="pt6-kp"><div><small>Profit from this customer</small><b class="'+(c.profit>=0?'pos':'neg')+'">'+inr0(c.profit)+'</b></div><div><small>Total sales (billed)</small><b>'+inr0(c.sales)+'</b></div><div><small>Bills</small><b>'+c.bills+'</b></div></div><p class="it6-hint">Profit is the total of the invoice profits of all this customer\'s bills in every project (sales without GST less purchase cost of the batches sold, after returns).</p>'}
+  else{body='<div class="it6-card2"><div class="it6-form">'+fld('Customer ID (you can change it)','<input id="cd-id" value="'+E(c.cid)+'">')+fld('Customer name','<input id="cd-name" value="'+E(c.name)+'">')+fld('Mobile','<input id="cd-phone" value="'+E(c.phone)+'">')+fld('GST number','<input id="cd-gst" value="'+E(c.gstin)+'">')+fld('Address','<input id="cd-addr" value="'+E(c.address)+'">','wide')+'</div><div class="it6-act"><button class="it6-b p" data-c="save"><i class="fa-solid fa-check"></i> Save details</button></div><p class="it6-hint">Changes are applied to this customer in all projects (customer list and bills). The ID must be unique.</p></div>'}
+  return head+kp+pdfs+tb+'<div class="it6-body">'+body+'</div>'}
+function cdInput(e){const t=e.target;if(t.id==='cd-q'){CD.q=t.value;const pos=t.selectionStart;renderCD();const n=$('cd-q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}return}if(t.id==='cd-proj'||t.id==='cd-lproj'){CD.proj=t.value;renderCD();return}if(t.id==='cd-from'){CD.from=t.value;renderCD();return}if(t.id==='cd-to'){CD.to=t.value;renderCD()}}
+function cdClick(e){const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
+  if(a==='open'){CD.cid=b.dataset.id;CD.view='detail';CD.tab='ledger';CD.prod='';CD.proj='';CD.from=CD.to='';renderCD();window.scrollTo(0,0);return}
+  if(a==='back'){CD.view='list';CD.proj='';renderCD();return}if(a==='refresh'){CD.data=null;renderCD();return}
+  if(a==='tab'){CD.tab=b.dataset.v;CD.prod='';renderCD();return}if(a==='prod'){CD.prod=b.dataset.n;renderCD();return}if(a==='prodback'){CD.prod='';renderCD();return}
+  const c=cdFind(CD.cid);if(!c)return;
+  if(a==='pdfall')return cdPdf(c,($('cd-pdfproj')||{}).value||'','');if(a==='pdfprod'){if(!CD.prod){toast6('Open a product from the list first','warn');return}return cdPdf(c,'',CD.prod)}
+  if(a==='wa'){const ph=String(c.phone||'').replace(/\D/g,'');let m='*AARNA ENTERPRISES - ACCOUNT STATEMENT*\n'+c.name+' ('+c.cid+')\n'+new Date().toLocaleDateString('en-IN')+'\n';c.rows.slice(-15).forEach(r=>{m+='\n'+r.d+' | '+r.ref+' | '+r.t+' | '+(r.dr?'Dr '+r2(r.dr):'Cr '+r2(r.cr))});m+='\n\n*Balance due: \u20B9'+r2(c.bal)+'*';window.open('https://wa.me/'+(ph?'91'+ph:'')+'?text='+encodeURIComponent(m),'_blank');return}
+  if(a==='save'){const v={id:$('cd-id').value.trim(),name:$('cd-name').value.trim(),phone:$('cd-phone').value.trim(),address:$('cd-addr').value.trim(),gstin:$('cd-gst').value.trim().toUpperCase()},err=cdSave(c,v);if(err){toast6(err,'warn');return}CD.cid=v.id;CD.data=null;toast6('Customer details saved in all projects');renderCD()}}
+function cdSave(c,v){if(!v.id||!v.name)return 'Customer ID and name are required';const g=gcGet();const clash=g.list.find(x=>L(x.id)===L(v.id)&&x.id!==c.cid);if(clash)return 'ID '+v.id+' is already used by '+clash.name;const nk=ckey(v.name),ok=ckey(c.name);if(nk!==ok&&g.list.find(x=>x.key===nk&&x.id!==c.cid))return 'Another customer is already called '+v.name;
+  const ent=g.list.find(x=>x.id===c.cid);if(ent){ent.id=v.id;ent.name=v.name;ent.key=nk;ent.phone=v.phone;ent.address=v.address;ent.gstin=v.gstin}else g.list.push({id:v.id,key:nk,name:v.name,phone:v.phone,address:v.address,gstin:v.gstin});js(KGC,g);
+  projectList().forEach(pr=>inProject(pr.id,()=>{const cs=getDB(KEY_CUSTOMERS);let ch=false;cs.forEach(x=>{if(x.cid===c.cid||ckey(x.name)===ok){x.cid=v.id;x.name=v.name;x.phone=v.phone;x.address=v.address;x.gstin=v.gstin;ch=true}});if(ch)setDB(KEY_CUSTOMERS,cs);
+    const B=getDB(KEY_BILLS);let bc=false;B.forEach(b=>{if(b.customerId===c.cid||ckey(b.customerName)===ok){b.customerId=v.id;if(b.customerName!==v.name){b.customerName=v.name}bc=true}});if(bc)setDB(KEY_BILLS,B);
+    if(nk!==ok||v.name!==c.name){const P=getDB(KEY_PAYMENTS);let pc=false;P.forEach(p=>{if(ckey(p.customerName)===ok){p.customerName=v.name;pc=true}});if(pc)setDB(KEY_PAYMENTS,P);const R=getDB(KEY_RETURNS);let rc=false;R.forEach(r=>{if(r.type==='sale'&&ckey(r.party||'')===ok){r.party=v.name;rc=true}});if(rc)setDB(KEY_RETURNS,R)}}));flush6();return ''}
+
+/* ---- PDF engine: text (vector) PDF, no screenshots, so it never comes out blank ---- */
+async function getPdfDoc(){const opt={unit:'mm',format:'a4',orientation:'portrait'};const J=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;if(typeof J==='function')return new J(opt);if(window.html2pdf){try{const p=await html2pdf().set({jsPDF:opt,html2canvas:{scale:1}}).from('<div style="font-size:10px;padding:4px;background:#fff">.</div>').toPdf().get('pdf');if(p&&typeof p.text==='function'){p.addPage();p.deletePage(1);return p}}catch(e){console.error('pdf doc',e)}}return null}
+const pdfTxt=t=>String(t==null?'':t).replace(/\u20B9/g,'Rs ').replace(/[\u00B7\u2022]/g,'-').replace(/[\u2013\u2014]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'');
+function blocksToPdf(doc,blocks,fname){const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=10,CW=W-2*M;let y=M+4;
+  const need=h=>{if(y+h>H-14){doc.addPage();y=M+4;return true}return false};
+  const font=(b,sz,col)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);const c=col||[15,23,42];doc.setTextColor(c[0],c[1],c[2])};
+  blocks.forEach(b=>{
+    if(b.k==='title'){font(1,16,[30,27,75]);doc.text(pdfTxt(b.t),W/2,y,{align:'center'});y+=6;if(b.sub){font(1,11);doc.text(pdfTxt(b.sub),W/2,y,{align:'center'});y+=5}if(b.date){font(0,8,[100,116,139]);doc.text(pdfTxt(b.date),W/2,y,{align:'center'});y+=3}doc.setDrawColor(30,27,75);doc.setLineWidth(.6);doc.line(M,y,W-M,y);y+=5}
+    else if(b.k==='two'){font(0,9);const n=Math.max(b.l.length,b.r.length);need(n*4.4+2);for(let i=0;i<n;i++){if(b.l[i]!=null){font(i===0,9);doc.text(pdfTxt(b.l[i]),M,y)}if(b.r[i]!=null){font(0,9);doc.text(pdfTxt(b.r[i]),W-M,y,{align:'right'})}y+=4.4}y+=2}
+    else if(b.k==='h'){need(12);y+=2;font(1,10,[49,46,129]);doc.text(pdfTxt(b.t),M,y);y+=1.5;doc.setDrawColor(199,210,254);doc.setLineWidth(.4);doc.line(M,y,W-M,y);y+=4}
+    else if(b.k==='note'){font(0,8,[71,85,105]);const ls=doc.splitTextToSize(pdfTxt(b.t),CW);need(ls.length*3.6+2);ls.forEach(l=>{doc.text(l,M,y);y+=3.6});y+=2}
+    else if(b.k==='table'){const tw=b.w.reduce((a,x)=>a+x,0),w=b.w.map(x=>x/tw*CW),al=b.a||[],fs=8,pad=1.6;
+      const xs=[];let x0=M;w.forEach(v=>{xs.push(x0);x0+=v});
+      const head=()=>{need(9);doc.setFillColor(30,27,75);doc.rect(M,y-4,CW,6.2,'F');font(1,fs,[255,255,255]);b.h.forEach((t,i)=>{const r=al[i]==='r',xx=r?xs[i]+w[i]-pad:xs[i]+pad;doc.text(pdfTxt(t),xx,y,{align:r?'right':'left'})});y+=4.4};
+      head();
+      b.rows.forEach((row,ri)=>{if(typeof row==='string'){need(8);doc.setFillColor(238,242,255);doc.rect(M,y-3.6,CW,5.4,'F');font(1,fs,[49,46,129]);doc.text(pdfTxt(row),M+pad,y);y+=5;return}
+        const bold=(b.boldLast&&ri===b.rows.length-1)||row.bold,cells=row.c||row,lines=cells.map((t,i)=>{font(bold,fs);return doc.splitTextToSize(pdfTxt(t),w[i]-2*pad)}),n=Math.max(1,...lines.map(l=>l.length)),rh=n*3.7+1.6;
+        if(need(rh+1))head();
+        if(bold){doc.setFillColor(241,245,249);doc.rect(M,y-3.6,CW,rh,'F')}
+        font(bold,fs);lines.forEach((ls,i)=>{const r=al[i]==='r';ls.forEach((l,k)=>doc.text(l,r?xs[i]+w[i]-pad:xs[i]+pad,y+k*3.7,{align:r?'right':'left'}))});
+        doc.setDrawColor(203,213,225);doc.setLineWidth(.15);doc.line(M,y-3.6+rh,W-M,y-3.6+rh);y+=rh});
+      y+=3}});
+  const pc=doc.getNumberOfPages();for(let p=1;p<=pc;p++){doc.setPage(p);font(0,7,[148,163,184]);doc.text('Page '+p+' of '+pc,W-M,H-6,{align:'right'});doc.text('Generated '+new Date().toLocaleString('en-IN'),M,H-6)}
+  doc.save(fname)}
+function blocksToHtml(blocks){const th=(t,a)=>'<th style="background:#1e1b4b;color:#fff;padding:6px;font-size:11px;text-align:'+(a==='r'?'right':'left')+'">'+E(pdfTxt(t))+'</th>',td=(t,a,b)=>'<td style="padding:5px;border:1px solid #cbd5e1;font-size:11px;text-align:'+(a==='r'?'right':'left')+(b?';font-weight:800':'')+'">'+E(pdfTxt(t))+'</td>';
+  return '<div style="font-family:Arial,sans-serif;color:#0f172a;padding:10px;max-width:800px;margin:auto">'+blocks.map(b=>{
+    if(b.k==='title')return '<div style="text-align:center;border-bottom:3px solid #1e1b4b;padding-bottom:6px"><div style="font-size:20px;font-weight:900;color:#1e1b4b">'+E(b.t)+'</div>'+(b.sub?'<div style="font-size:14px;font-weight:800">'+E(b.sub)+'</div>':'')+(b.date?'<div style="font-size:11px;color:#64748b">'+E(b.date)+'</div>':'')+'</div>';
+    if(b.k==='two')return '<table style="width:100%;margin-top:8px;font-size:12px"><tr><td style="vertical-align:top"><b>'+E(pdfTxt(b.l[0]||''))+'</b>'+b.l.slice(1).map(x=>'<br>'+E(pdfTxt(x))).join('')+'</td><td style="text-align:right;vertical-align:top">'+b.r.map(x=>E(pdfTxt(x))).join('<br>')+'</td></tr></table>';
+    if(b.k==='h')return '<div style="font-size:13px;font-weight:900;color:#312e81;margin-top:12px;border-bottom:2px solid #c7d2fe">'+E(b.t)+'</div>';
+    if(b.k==='note')return '<div style="font-size:11px;color:#475569;margin:4px 0">'+E(pdfTxt(b.t))+'</div>';
+    if(b.k==='table')return '<table style="width:100%;border-collapse:collapse;margin:6px 0 12px"><thead><tr>'+b.h.map((t,i)=>th(t,(b.a||[])[i])).join('')+'</tr></thead><tbody>'+b.rows.map((r,ri)=>typeof r==='string'?'<tr><td colspan="'+b.h.length+'" style="background:#eef2ff;font-weight:800;padding:5px;border:1px solid #c7d2fe">'+E(r)+'</td></tr>':'<tr>'+(r.c||r).map((t,i)=>td(t,(b.a||[])[i],(b.boldLast&&ri===b.rows.length-1)||r.bold)).join('')+'</tr>').join('')+'</tbody></table>';return ''}).join('')+'</div>'}
+function printHtml(html,fname){const w=window.open('','_blank');if(!w){toast6('Allow pop-ups to print / save as PDF','warn');return}w.document.write('<html><head><title>'+fname+'</title><meta name="viewport" content="width=device-width"></head><body>'+html+'</body></html>');w.document.close();setTimeout(()=>{try{w.print()}catch(e){}},500)}
+async function exportPdf(blocks,fname){let D=null;try{D=await getPdfDoc()}catch(e){console.error(e)}if(D){try{blocksToPdf(D,blocks,fname);toast6('PDF downloaded');return true}catch(e){console.error('vector pdf failed',e)}}toast6('Opening print view - choose Save as PDF');printHtml(blocksToHtml(blocks),fname);return false}
+window.aarnaExportPdf=exportPdf;
+function htmlToPdf(html,fname){printHtml(html,fname)}
+function cdProjRows(c,p){const rows=c.rows.filter(r=>r.proj===p);let bal=0;return rows.map(r=>{bal+=r.dr-r.cr;return Object.assign({},r,{pbal:bal})})}
+function cdProjStats(c){return c.projs.map(p=>{const rs=c.rows.filter(r=>r.proj===p),sales=rs.reduce((a,r)=>a+r.dr,0),recv=rs.filter(r=>r.o===2).reduce((a,r)=>a+r.cr,0),ret=rs.filter(r=>r.o===3).reduce((a,r)=>a+r.cr,0);return{p,sales,recv,ret,bal:sales-recv-ret,n:rs.length}})}
+function cdProjSummary(c){const st=cdProjStats(c);if(st.length<2)return '';return '<div class="it6-card2"><h3><i class="fa-solid fa-diagram-project"></i> Project-wise summary</h3><div class="it6-tw"><table class="it6-t"><thead><tr><th>Project</th><th>Sales</th><th>Received</th><th>Returns</th><th>Balance</th></tr></thead><tbody>'+st.map(x=>'<tr><td><b>'+E(x.p)+'</b></td><td>'+inr0(x.sales)+'</td><td>'+inr0(x.recv)+'</td><td>'+inr0(x.ret)+'</td><td><b class="'+(x.bal>0.5?'neg':'pos')+'">'+inr0(x.bal)+'</b></td></tr>').join('')+'<tr><td><b>All projects</b></td><td><b>'+inr0(c.sales)+'</b></td><td><b>'+inr0(c.recv)+'</b></td><td><b>'+inr0(c.retv)+'</b></td><td><b>'+inr0(c.bal)+'</b></td></tr></tbody></table></div></div>'}
+function cdPdf(c,proj,prod){const firm=(document.querySelector('body>header h1')||{}).textContent||'AARNA ENTERPRISES',date=new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});
+  const projs=proj?[proj]:c.projs,st=cdProjStats(c).filter(x=>projs.includes(x.p)),T=st.reduce((a,x)=>({sales:a.sales+x.sales,recv:a.recv+x.recv,ret:a.ret+x.ret,bal:a.bal+x.bal}),{sales:0,recv:0,ret:0,bal:0});
+  const B=[{k:'title',t:firm.trim(),sub:prod?'Product Ledger':'Customer Ledger'+(proj?' - '+proj:' - Project-wise'),date},
+    {k:'two',l:[c.name,'Customer ID: '+c.cid,'Mobile: '+(c.phone||'-'),'Address: '+(c.address||'-')].concat(c.gstin?['GST: '+c.gstin]:[]),r:[proj?'Project: '+proj:'Projects: '+c.projs.join(', '),'Total sales: '+inr0(T.sales),'Received: '+inr0(T.recv),'Returns: '+inr0(T.ret),'Balance to receive: '+inr0(T.bal)]}];
+  if(prod){const ls=c.lines.filter(l=>L(l.name)===L(prod)).sort((a,b)=>String(a.d).localeCompare(String(b.d))),rs=c.rets.filter(r=>L(r.item)===L(prod));
+    B.push({k:'h',t:'Product: '+prod},{k:'table',h:['Date','Project','Invoice','Batch','Qty','Rate','GST','Amount'],w:[16,22,22,16,18,16,9,18],a:['l','l','l','l','r','r','r','r'],boldLast:true,rows:ls.map(l=>[l.d,l.proj,l.inv,l.batch||'-',r3(l.qty)+' '+l.unit,inr(l.rate),l.gst?l.gst+'%':'-',inr0(l.amount)]).concat([['Total','','','',r3(ls.reduce((a,l)=>a+l.qty,0)),'','',inr0(ls.reduce((a,l)=>a+l.amount,0))]])});
+    if(rs.length)B.push({k:'h',t:'Returns of this product'},{k:'table',h:['Date','Project','Invoice','Qty','Value'],w:[18,28,28,20,20],a:['l','l','l','l','r'],rows:rs.map(r=>[r.d,r.proj,r.inv,r.qty,inr0(r.value)])})}
+  else{if(projs.length>1)B.push({k:'h',t:'Summary by project'},{k:'table',h:['Project','Entries','Sales','Received','Returns','Balance'],w:[34,12,22,22,20,22],a:['l','r','r','r','r','r'],boldLast:true,rows:st.map(x=>[x.p,x.n,inr0(x.sales),inr0(x.recv),inr0(x.ret),inr0(x.bal)]).concat([['Total','',inr0(T.sales),inr0(T.recv),inr0(T.ret),inr0(T.bal)]])});
+    projs.forEach(p=>{const rows=cdProjRows(c,p),x=st.find(y=>y.p===p)||{sales:0,recv:0,ret:0,bal:0},m={};c.lines.filter(l=>l.proj===p).forEach(l=>{const o=m[L(l.name)]=m[L(l.name)]||{name:l.name,qty:0,amt:0,unit:l.unit};o.qty+=l.qty;o.amt+=l.amount});
+      B.push({k:'h',t:'Project: '+p},{k:'table',h:['Date','Invoice / ref','Particulars','Sale (Dr)','Received (Cr)','Balance'],w:[16,24,48,18,20,18],a:['l','l','l','r','r','r'],boldLast:true,rows:rows.map(r=>[r.d,r.ref,r.t,r.dr?inr0(r.dr):'',r.cr?inr0(r.cr):'',inr0(r.pbal)]).concat([['','','Total - '+p,inr0(x.sales),inr0(x.recv+x.ret),inr0(x.bal)]])});
+      const pr=Object.values(m).sort((a,b)=>b.amt-a.amt);if(pr.length)B.push({k:'note',t:'Products bought: '+pr.map(o=>o.name+' ('+r3(o.qty)+' '+o.unit+', '+inr0(o.amt)+')').join('; ')})});
+    const rets=c.rets.filter(r=>projs.includes(r.proj));if(rets.length)B.push({k:'h',t:'Returns'},{k:'table',h:['Date','Project','Invoice','Item','Qty','Value'],w:[16,24,22,40,18,18],a:['l','l','l','l','l','r'],rows:rets.map(r=>[r.d,r.proj,r.inv,r.item,r.qty,inr0(r.value)])})}
+  exportPdf(B,(prod?'Ledger_'+prod.replace(/[^\w]+/g,'_')+'_':'Ledger_'+(proj?proj.replace(/[^\w]+/g,'_')+'_':'AllProjects_'))+c.cid+'_'+new Date().toISOString().slice(0,10)+'.pdf')}
+function cdEntry(){const bc=$('btn-customers')||$('btn-custdetails');if(bc)bc.remove();['cd27-entry','cd27-launch'].forEach(i=>{const e=$(i);if(e)e.remove()});setHdr()}
+function setHdr(){const h=document.querySelector('body>header');if(h)document.documentElement.style.setProperty('--aarna-hdr',h.offsetHeight+'px')}
+window.addEventListener('resize',setHdr);window.addEventListener('load',()=>{setHdr();cdEntry()});
+const oswcd=window.switchTab;window.switchTab=function(t){if(t==='customers')t='custdetails';shellCD();if(secCD&&t!=='custdetails')secCD.classList.add('hidden');
+  if(t==='custdetails'){document.querySelectorAll('main > section[id^="tab-"]').forEach(x=>{if(x!==secCD)x.classList.add('hidden')});['tab-projectSelect','tab-pro'].forEach(i=>{const e=$(i);if(e)e.classList.add('hidden')});if(sec6)sec6.classList.add('hidden');secCD.classList.remove('hidden');document.querySelectorAll('#app-sidebar .side-link').forEach(b=>{b.classList.remove('bg-indigo-600','text-white','active');b.classList.add('text-indigo-200')});{const bd=$('btn-custdetails');if(bd){bd.classList.add('bg-indigo-600','text-white','active');bd.classList.remove('text-indigo-200')}}try{toggleSidebar(false)}catch(e){}CD.data=null;CD.view='list';renderCD();window.scrollTo(0,0);return}
+  const r=oswcd.apply(this,arguments);setTimeout(cdEntry,60);return r};
+setTimeout(cdEntry,400);document.addEventListener('DOMContentLoaded',()=>setTimeout(cdEntry,300));
+
+
+/* ================= v33: delivery tracking, view action, Excel backup ================= */
+const todayS=()=>new Date().toISOString().slice(0,10);
+window.aarnaAutoDeliver=function(){try{const B=getDB(KEY_BILLS);let ch=false;B.forEach(b=>{if(b.delivered||b.deliveryHold||b.pendingAmount==null)return;const tot=num(b.grandTotal)||num(b.currentBillTotal);if(tot>0&&num(b.pendingAmount)<=0.5){b.delivered=true;b.deliveredAuto=true;b.deliveredAt=b.deliveredAt||b.date||todayS();ch=true}});if(ch)setDB(KEY_BILLS,B)}catch(e){console.error(e)}};
+window.aarnaDelCell=function(b){const td='<td class="p-2 border border-slate-200 text-center whitespace-nowrap">';if(b.delivered)return td+'<button type="button" onclick="aarnaDelEdit(\''+b.id+'\')" class="dlv27 ok" title="Tap to see or change delivery details">&#10003; Delivered'+(b.deliveredAuto?' (paid)':'')+'<small>'+E(b.deliveredAt||'')+(num(b.deliveryCost)>0?' \u00B7 cost '+inr0(b.deliveryCost):'')+'</small></button></td>';return td+'<button type="button" onclick="aarnaDelDone(\''+b.id+'\')" class="dlv27 pend">Delivery done</button></td>'};
+window.aarnaDelFilter=function(b){const e=$('sales-f-del');const v=e?e.value:'';return v==='d'?!!b.delivered:v==='p'?!b.delivered:true};
+function delRefresh(){try{renderSalesTable()}catch(e){}try{renderSavedBills()}catch(e){}try{renderExpenses()}catch(e){}try{renderDashboard()}catch(e){}try{renderBusinessReport()}catch(e){}}
+function delDlg(id,edit){const b=getDB(KEY_BILLS).find(x=>x.id===id);if(!b)return;
+  const o=mdl(edit?'Delivery details':'Delivery done','<p class="it6-hint"><b>'+E(b.invoiceNo)+'</b> \u00B7 '+E(b.customerName)+'</p><div class="it6-form">'+fld('Delivery cost (\u20B9) - enter 0 if there was none','<input id="dl-cost" type="number" inputmode="decimal" min="0" step="any" value="'+(num(b.deliveryCost)||'')+'" placeholder="0">')+fld('Delivery date','<input id="dl-date" type="date" value="'+E(b.deliveredAt||todayS())+'">')+'</div><p class="it6-hint">The cost is added to <b>Expenses</b> automatically (type Transport, with this customer and invoice) and reduces your net profit.</p>'+(edit?'<div class="it6-act"><button type="button" class="it6-b d" data-dl="undo">Mark as not delivered</button></div>':''),()=>{
+    const cost=num(($('dl-cost')||{}).value),date=($('dl-date')||{}).value||todayS();if(cost<0){toast6('Delivery cost cannot be negative','warn');return false}
+    const B=getDB(KEY_BILLS),bb=B.find(x=>x.id===id),X=getDB(KEY_EXPENSES),eid=bb.deliveryExpenseId||('EXP_DLV_'+id),ix=X.findIndex(x=>x.id===eid);
+    bb.delivered=true;bb.deliveredAuto=false;bb.deliveredAt=date;bb.deliveryCost=cost;delete bb.deliveryHold;
+    if(cost>0){const ex={id:eid,date,title:'Delivery - '+bb.invoiceNo+' - '+bb.customerName,type:'Transport',remark:'Delivery cost for invoice '+bb.invoiceNo+' ('+bb.customerName+')',amount:cost,billId:id,customerName:bb.customerName,auto:'delivery'};if(ix>=0)X[ix]=ex;else X.unshift(ex);bb.deliveryExpenseId=eid}else{if(ix>=0)X.splice(ix,1);delete bb.deliveryExpenseId}
+    setDB(KEY_EXPENSES,X);setDB(KEY_BILLS,B);delRefresh();toast6('Delivery saved'+(cost>0?' and '+inr0(cost)+' added to expenses':''))},edit?'Update':'Save delivery');
+  o.style.zIndex=20000;setTimeout(()=>{const c=$('dl-cost');if(c)c.focus()},80);
+  o.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-dl="undo"]');if(!t)return;if(!confirm('Mark this bill as NOT delivered?'+(num(b.deliveryCost)>0?'\nThe delivery expense of '+inr0(b.deliveryCost)+' will be removed too.':'')))return;
+    const B=getDB(KEY_BILLS),bb=B.find(x=>x.id===id),eid=bb.deliveryExpenseId||('EXP_DLV_'+id);setDB(KEY_EXPENSES,getDB(KEY_EXPENSES).filter(x=>x.id!==eid));['delivered','deliveredAuto','deliveredAt','deliveryCost','deliveryExpenseId'].forEach(k=>delete bb[k]);bb.deliveryHold=true;setDB(KEY_BILLS,B);o.remove();delRefresh();toast6('Marked as not delivered')})}
+window.aarnaDelDone=id=>delDlg(id,false);window.aarnaDelEdit=id=>delDlg(id,true);
+const odb33=window.deleteBill;if(typeof odb33==='function')window.deleteBill=function(id){const r=odb33.apply(this,arguments);try{if(!getDB(KEY_BILLS).find(x=>x.id===id)){const X=getDB(KEY_EXPENSES),n=X.filter(x=>x.billId!==id);if(n.length!==X.length){setDB(KEY_EXPENSES,n);try{renderExpenses()}catch(e){}}}}catch(e){}return r};
+function injectSalesFilter(){const d=$('sales-f-date');if(!d||$('sales-f-del'))return;const sel=document.createElement('select');sel.id='sales-f-del';sel.className='border rounded p-1.5 text-xs';sel.innerHTML='<option value="">All deliveries</option><option value="d">Delivered</option><option value="p">Delivery pending</option>';sel.onchange=()=>renderSalesTable();const g=d.closest('.grid');if(g)g.appendChild(sel)}
+setTimeout(injectSalesFilter,500);
+/* ---- Excel (.xlsx) writer: no library needed ---- */
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;const u16=v=>[v&255,(v>>8)&255],u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255];
+  files.forEach(f=>{const name=enc.encode(f.n),data=typeof f.d==='string'?enc.encode(f.d):f.d,crc=crc32(data),hdr=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0)]);
+    parts.push(hdr,name,data);cd.push({name,crc,len:data.length,off});off+=hdr.length+name.length+data.length});
+  let cds=0;cd.forEach(c=>{const h=new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c.crc),...u32(c.len),...u32(c.len),...u16(c.name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(c.off)]);parts.push(h,c.name);cds+=h.length+c.name.length});
+  parts.push(new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(cd.length),...u16(cd.length),...u32(cds),...u32(off),0,0]));return new Blob(parts,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xe=v=>String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+function sheetXml(head,rows){const n=head.length,W=head.map((h,i)=>Math.min(48,Math.max(String(h).length+2,...rows.slice(0,200).map(r=>String(r[i]==null?'':r[i]).length+2),8)));
+  const cell=(v,r,c,st)=>{const ref=colL(c)+r;if(typeof v==='number'&&isFinite(v))return'<c r="'+ref+'"'+(st?' s="'+st+'"':' s="2"')+'><v>'+v+'</v></c>';return'<c r="'+ref+'" t="inlineStr"'+(st?' s="'+st+'"':'')+'><is><t xml:space="preserve">'+xe(v==null?'':v)+'</t></is></c>'};
+  let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+W.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData><row r="1">'+head.map((h,i)=>cell(String(h),1,i,1)).join('')+'</row>';
+  rows.forEach((r,ri)=>{x+='<row r="'+(ri+2)+'">'+r.map((v,i)=>cell(v,ri+2,i)).join('')+'</row>'});x+='</sheetData>'+(rows.length?'<autoFilter ref="A1:'+colL(n-1)+(rows.length+1)+'"/>':'')+'</worksheet>';return x}
+function buildXlsx(sheets){const used=new Set(),names=sheets.map(sh=>{let nm=sh.name.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31),k=1,b=nm;while(used.has(nm.toLowerCase())){nm=b.slice(0,28)+' '+(++k)}used.add(nm.toLowerCase());return nm});
+  const files=[{n:'[Content_Types].xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'},
+   {n:'_rels/.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+   {n:'xl/workbook.xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+names.map((nm,i)=>'<sheet name="'+xe(nm)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'},
+   {n:'xl/_rels/workbook.xml.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+   {n:'xl/styles.xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E1B4B"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'}];
+  sheets.forEach((sh,i)=>files.push({n:'xl/worksheets/sheet'+(i+1)+'.xml',d:sheetXml(sh.head,sh.rows)}));return zipStore(files)}
+function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const r2n=v=>Math.round(num(v)*100)/100;
+function collectProject(pname){const P=pname,o={};const add=(k,head,rows)=>{o[k]={head,rows}};
+  const bills=getDB(KEY_BILLS),pur=getDB(KEY_PURCHASES),pays=getDB(KEY_PAYMENTS),sp=getDB(KEY_SUPPLIER_PAYMENTS),rets=getDB(KEY_RETURNS),exps=getDB(KEY_EXPENSES),custs=getDB(KEY_CUSTOMERS),sups=getDB(KEY_SUPPLIERS),adj=getDB(KEY_STOCK_ADJUSTMENTS),items=getItems();
+  add('Bills',['Project','Invoice','Type','Date','Customer','Customer ID','Mobile','Address','GSTIN','Items value','Discount','GST','Round off','Bill total','Received','Pending','Delivered','Delivered on','Delivery cost','Remarks'],bills.map(b=>[P,b.invoiceNo,String(b.type)==='1'?'1st bill':'2nd bill (tax)',b.date,b.customerName,b.customerId||'',b.customerPhone||'',b.customerAddress||'',b.customerGstin||'',r2n(b.subtotal),r2n(b.discount),r2n(b.totalIgst),r2n(b.roundOff),r2n(getBillActualSaleTotal(b)),r2n(b.receivedAmount),r2n(b.pendingAmount),b.delivered?'Yes':'No',b.deliveredAt||'',r2n(b.deliveryCost),b.remarks||'']));
+  const bi=[];bills.forEach(b=>{let p=null;try{p=billProfit(b)}catch(e){}(b.items||[]).forEach((it,ix)=>{const l=p&&p.lines[ix];bi.push([P,b.invoiceNo,b.date,b.customerName,it.name,it.batch||'',it.qtyDisplay!=null?num(it.qtyDisplay):num(it.qty),it.qtyUnit||'KG',it.displayRate!=null?r2n(it.displayRate):r2n(it.rate),String(b.type)==='2'?num(it.igst):0,r2n(it.total),l?r2n(l.rev):'',l?r2n(l.cost):'',l?r2n(l.profit):''])})});
+  add('Bill Items',['Project','Invoice','Date','Customer','Item','Batch','Qty','Unit','Rate','GST %','Line total','Sales ex GST','Cost','Profit'],bi);
+  add('Purchases',['Project','Invoice','Date','Supplier','Round off','Total'],pur.map(p=>[P,p.invoiceNo,p.date,p.supplier,r2n(p.roundOff),r2n(p.grandTotal)]));
+  const pi=[];pur.forEach(p=>(p.items||[]).forEach(it=>pi.push([P,p.invoiceNo,p.date,p.supplier,it.name,it.batch||'',it.expiry||'',it.qtyDisplay!=null?num(it.qtyDisplay):num(it.qty),it.qtyUnit||'KG',it.displayRate!=null?r2n(it.displayRate):r2n(it.rate),num(it.igst),r2n(it.total)])));
+  add('Purchase Items',['Project','Invoice','Date','Supplier','Item','Batch','Expiry','Qty','Unit','Rate','GST %','Line total'],pi);
+  add('Customer Payments',['Project','Date','Customer','Invoice','Mode','Amount'],pays.map(p=>[P,p.date,p.customerName,p.invoiceNo||'',p.mode||'',r2n(p.amount)]));
+  add('Supplier Payments',['Project','Date','Supplier','Bill','Mode','Reference','Amount'],sp.map(p=>[P,p.date,p.supplier,p.bill||'',p.mode||'',p.reference||'',r2n(p.amount)]));
+  add('Returns',['Project','Date','Type','Invoice','Party','Item','Batch','Qty','Original rate','Return rate','Return value'],rets.map(r=>[P,r.date,r.type==='sale'?'Sales return':'Purchase return',r.invoiceNo||'',r.party||'',r.item||'',r.batch||'',num(r.qty),r2n(r.originalRate),r2n(r.returnRate),r2n(r.returnValue)]));
+  add('Expenses',['Project','Date','Name','Type','Customer / bill','Remark','Amount'],exps.map(e=>[P,e.date,e.title||'',e.type||'',e.billId?(e.customerName||'')+' / delivery':'',e.remark||'',r2n(e.amount)]));
+  add('Customers',['Project','Customer ID','Name','Mobile','Address','GSTIN'],custs.map(c=>[P,c.cid||'',c.name,c.phone||'',c.address||'',c.gstin||'']));
+  add('Suppliers',['Project','Name','Mobile','Address','GSTIN'],sups.map(c=>[P,c.name,c.phone||'',c.address||'',c.gstin||'']));
+  add('Items',['Project','Item','Category','Unit','GST %','HSN','Buy ex GST','Buy incl GST','Sell ex GST','Sell incl GST','MRP','Stock','Min stock'],items.map(i=>[P,i.name,i.category||'',i.unit||'',num(i.gst),i.hsn||'',r2n(i.pEx),r2n(i.pInc),r2n(i.sEx),r2n(i.sInc),r2n(i.mrp),Math.round(stockIn(i)*1000)/1000,num(i.minStock)]));
+  add('Stock Adjustments',['Project','Date','Item','Qty','Unit cost','Total value','Reason'],adj.map(a=>[P,a.date,a.item,num(a.qty),r2n(a.unitCost),r2n(a.totalValue),a.reason||a.note||'']));
+  let sales=0,rec=0,pend=0,profit=0;bills.forEach(b=>{sales+=num(getBillActualSaleTotal(b));rec+=num(b.receivedAmount);pend+=num(b.pendingAmount)});try{profit=allProfit('','').net}catch(e){}
+  const purT=pur.reduce((a,p)=>a+num(p.grandTotal),0),expT=exps.reduce((a,e)=>a+num(e.amount),0);
+  o.__sum=[P,bills.length,r2n(sales),r2n(rec),r2n(pend),pur.length,r2n(purT),r2n(expT),r2n(profit),r2n(profit-expT)];return o}
+function excelFor(ids){const projs=projectList().filter(p=>!ids||ids.includes(p.id)),sh={},sum=[];
+  projs.forEach(p=>{const d=inProject(p.id,()=>collectProject(p.name));Object.keys(d).forEach(k=>{if(k==='__sum'){sum.push(d[k]);return}if(!sh[k])sh[k]={name:k,head:d[k].head,rows:[]};sh[k].rows.push(...d[k].rows)})});flush6();
+  const sheets=[{name:'Summary',head:['Project','Bills','Total sales','Received','Pending','Purchases','Purchase total','Expenses','Invoice profit','Net profit (after expenses)'],rows:sum},...Object.values(sh)];return buildXlsx(sheets)}
+window.aarnaExcel=function(which){const dt=todayS();if(which==='all'){dlBlob(excelFor(null),'Aarna_All_Projects_Backup_'+dt+'.xlsx');toast6('Excel backup of all projects downloaded');return}const p=projectList().find(x=>x.id===which);if(!p)return;dlBlob(excelFor([p.id]),'Aarna_'+p.name.replace(/[^\w]+/g,'_')+'_Backup_'+dt+'.xlsx');toast6('Excel backup of '+p.name+' downloaded')};
+window.aarnaExcelDlg=function(){const ps=projectList();const o=mdl('Excel backup','<p class="it6-hint">Downloads an Excel (.xlsx) workbook with bills, bill items, purchases, payments, returns, expenses, customers, suppliers and items. Opens in Excel, Google Sheets and LibreOffice.</p><div class="it6-act"><button type="button" class="it6-b p" data-xl="all"><i class="fa-solid fa-file-excel"></i> All projects (one workbook)</button></div><h4 style="margin:10px 0 4px;font-size:12px;font-weight:900">Project-wise</h4><div class="it6-act">'+ps.map(p=>'<button type="button" class="it6-b" data-xl="'+E(p.id)+'"><i class="fa-solid fa-file-excel"></i> '+E(p.name)+'</button>').join('')+'</div>',()=>true,'Close');o.style.zIndex=20000;o.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-xl]');if(b){try{aarnaExcel(b.dataset.xl)}catch(x){console.error(x);toast6('Excel export failed: '+x.message,'warn')}}})};
+function excelBtn(){const jb=document.querySelector('button[onclick="exportJSONBackup()"]');if(jb&&!$('xl33')){const b=document.createElement('button');b.id='xl33';b.type='button';b.className='col-span-2 bg-green-700 hover:bg-green-800 text-white font-bold py-2 rounded text-xs flex items-center justify-center';b.innerHTML='<i class="fa fa-file-excel mr-1.5"></i> Excel backup (all projects / project-wise)';b.onclick=()=>aarnaExcelDlg();jb.parentNode.insertBefore(b,jb.nextSibling)}}
+setTimeout(excelBtn,600);document.addEventListener('DOMContentLoaded',()=>setTimeout(excelBtn,300));
 
 window.openItem=function(name){const it=findItem(name);if(it){S6.view='detail';S6.id=it.id;S6.tab='overview'}switchTab('items')};
 function boot6(){shell6();removeGlobal();try{unitsMigrate()}catch(e){console.error('unitsMigrate',e)}migrate();try{syncUnitsFromEntries()}catch(e){console.error(e)}try{repairBillGst()}catch(e){console.error(e)}try{custIdMigrate();assignAllNeg();custDatalist();purgeOrphans()}catch(e){console.error(e)}try{freezeOldBills()}catch(e){console.error(e)}retSetup();expSetup();
@@ -11139,6 +11352,14 @@ function boot(){const s=$('ui6-switch');if(s)s.remove();try{onUI(ui5.get())}catc
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
 </script><style id="aarna-v21-style">
+.dlv27{border-radius:10px;padding:5px 9px;font-size:11px;font-weight:800;line-height:1.2;display:inline-flex;flex-direction:column;align-items:center;min-height:34px;justify-content:center}.dlv27 small{font-weight:600;font-size:9px;opacity:.85}.dlv27.ok{background:#dcfce7;color:#166534;border:1.5px solid #86efac}.dlv27.pend{background:#fff7ed;color:#9a3412;border:1.5px solid #fdba74}
+
+.it6-del{margin-left:6px;border:0;background:#fee2e2;color:#be123c;border-radius:8px;padding:3px 7px;font-size:11px;cursor:pointer}
+.pre27{background:#fefce8!important;border-color:#facc15!important}
+.bp6-g{margin-top:8px;font-size:11px;background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:7px 9px;color:#1e3a8a;line-height:1.5}.bp6-itc{display:flex;gap:6px;align-items:center;margin-top:5px;font-weight:800}
+
+.it6-exp{margin-top:6px;font-size:10px;font-weight:800;border-radius:8px;padding:4px 7px;background:#ecfdf5;color:#065f46;border:1.5px solid #6ee7b7}.it6-exp.a{background:#fffbeb;color:#92400e;border-color:#f59e0b}.it6-exp.r{background:#fff1f2;color:#9f1239;border-color:#fb7185}.it6-exp small{font-weight:600;opacity:.8}
+
 .gst-fixed{background:#f1f5f9!important;color:#475569!important}
 .cid-tag{display:inline-block;margin-top:2px;font-size:10px;font-weight:900;color:#0f766e;background:#ccfbf1;border-radius:99px;padding:1px 8px}
 .cid-badge{margin-top:4px;font-size:11px;font-weight:700;color:#0f766e;background:#f0fdfa;border:1.5px solid #5eead4;border-radius:10px;padding:5px 9px}
@@ -11152,4 +11373,91 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .u5-fac{display:none!important}
 .bk21{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#fffbeb;border:1.5px solid #f59e0b;color:#78350f;border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:12px;font-weight:700}.bk21 button{border:1px solid #f59e0b;border-radius:8px;padding:4px 10px;font-weight:800;background:#fff}
 .off21{background:#eff6ff;border:1.5px solid #60a5fa;color:#1e3a8a;border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:12px;font-weight:700}
-</style></body></html>
+</style><style id="aarna-v29-style">
+.tbl27-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;padding:7px 8px;border:1.5px solid #c7d2fe;border-radius:12px;background:#f8faff;font-size:11px}
+.tbl27-bar input,.tbl27-bar select{border:1px solid #cbd5e1;border-radius:8px;padding:5px 7px;font-size:11px;background:#fff}
+.tbl27-bar input[type=search]{min-width:150px;flex:1 1 150px}
+.tbl27-bar button{border:1px solid #c7d2fe;background:#fff;color:#312e81;font-weight:800;border-radius:8px;padding:5px 9px;font-size:11px}
+.tbl27-bar button.on{background:#4f46e5;color:#fff}.tbl27-bar button:disabled{opacity:.4}
+.tbl27-info{font-weight:700;color:#475569;margin-left:auto}
+.tbl27-h{display:none!important}
+table.tbl27 thead th{cursor:pointer;position:relative;user-select:none}
+table.tbl27 thead th.s-a::after{content:" \25B2";font-size:8px}table.tbl27 thead th.s-d::after{content:" \25BC";font-size:8px}
+table.tbl27 tbody tr.z27 td{background-color:rgba(99,102,241,.05)}
+@media print{.tbl27-h{display:table-row!important}.tbl27-bar{display:none!important}}
+</style>
+<script id="aarna-v29-tables">(function(){'use strict';
+const MIN=12,state=new Map(),rowTxt=new WeakMap();let idc=0;
+const iso=t=>{const m=String(t||'').match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];const d=String(t||'').match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);return d?d[3]+'-'+d[2].padStart(2,'0')+'-'+d[1].padStart(2,'0'):''};
+const key=t=>{if(!t.__k){const host=t.closest('[id]');t.__k=(t.id||(t.tBodies[0]&&t.tBodies[0].id)||(host?host.id:'x'))+'#'+(++idc)}return t.__k};
+const skip=t=>t.closest('#printable-bill,#print-modal,.no-tbl27,#pro5-rep,.pro5-printing')||t.classList.contains('no-tbl27');
+function dataRows(t){const tb=t.tBodies[0];if(!tb)return[];return[...tb.rows].filter(r=>!(r.cells.length===1&&r.cells[0].colSpan>1)&&!(r.style.display==='none'&&!r.classList.contains('tbl27-h')))}
+function dateCol(rows){if(!rows.length)return -1;const n=Math.min(rows[0].cells.length,12);for(let c=0;c<n;c++){let ok=0,tot=0;rows.slice(0,25).forEach(r=>{const x=r.cells[c];if(!x)return;tot++;if(iso(x.textContent))ok++});if(tot&&ok/tot>=.6)return c}return -1}
+const val=(r,c)=>{const t=(r.cells[c]||{}).textContent||'';const d=iso(t);if(d&&/\d{4}-\d{2}-\d{2}/.test(t.trim().slice(0,10)))return d;const n=parseFloat(t.replace(/[^\d.\-]/g,''));return t.trim()!==''&&!isNaN(n)&&/^[\s₹\-+\d.,%a-zA-Z]*$/.test(t)&&/\d/.test(t)&&t.replace(/[\d.,\s₹\-+%]/g,'').length<=3?n:t.trim().toLowerCase()};
+function bar(t){const k=key(t);let st=state.get(k);if(!st){st={q:'',size:25,page:0,from:'',to:'',sort:-1,dir:1};state.set(k,st)}return st}
+function apply(t){const st=bar(t),tb=t.tBodies[0];if(!tb)return;const rows=dataRows(t),wrap=t.__bar;
+  rows.forEach(r=>r.classList.remove('tbl27-h','z27'));
+  if(rows.length<MIN){if(wrap){wrap.remove();t.__bar=null}t.classList.remove('tbl27');return}
+  t.classList.add('tbl27');const dc=dateCol(rows);let b=t.__bar;
+  if(!b||!b.isConnected){b=document.createElement('div');b.className='tbl27-bar no-print';
+    b.innerHTML='<input type="search" placeholder="Filter rows..." data-t="q"><span data-t="dw" style="display:none">From <input type="date" data-t="from"> To <input type="date" data-t="to"></span><span data-t="chips" style="display:none"><button data-t="chip" data-d="0">Today</button><button data-t="chip" data-d="7">7 days</button><button data-t="chip" data-d="30">30 days</button><button data-t="chip" data-d="m">This month</button><button data-t="chip" data-d="all">All</button></span><select data-t="size"><option>10</option><option>25</option><option>50</option><option>100</option><option value="0">All rows</option></select><button data-t="prev">&lsaquo;</button><button data-t="next">&rsaquo;</button><button data-t="csv" title="Download the filtered rows as CSV"><i class="fa-solid fa-file-csv"></i></button><span class="tbl27-info" data-t="info"></span>';
+    const host=(t.parentElement&&t.parentElement.children.length===1&&/overflow|it6-tw/.test(t.parentElement.className))?t.parentElement:t;host.parentNode.insertBefore(b,host);t.__bar=b;
+    b.addEventListener('input',e=>{const x=e.target.dataset.t;if(x==='q'){st.q=e.target.value;st.page=0}if(x==='from'){st.from=e.target.value;st.page=0}if(x==='to'){st.to=e.target.value;st.page=0}run()});
+    b.addEventListener('change',e=>{if(e.target.dataset.t==='size'){st.size=+e.target.value;st.page=0;run()}});
+    b.addEventListener('click',e=>{const x=e.target.closest('[data-t]');if(!x)return;const a=x.dataset.t;if(a==='prev'){st.page=Math.max(0,st.page-1);run()}if(a==='next'){st.page++;run()}
+      if(a==='chip'){const d=x.dataset.d,td=new Date(),f=n=>{const z=new Date(td);z.setDate(z.getDate()-n);return z.toISOString().slice(0,10)};st.to='';if(d==='all'){st.from=''}else if(d==='m'){st.from=td.toISOString().slice(0,7)+'-01'}else if(d==='0'){st.from=f(0);st.to=f(0)}else st.from=f(+d);st.page=0;run()}
+      if(a==='csv'){const cs=[...t.tHead?t.tHead.rows[0].cells:[]].map(c=>c.textContent.trim()),out=[cs].concat(t.__vis.map(r=>[...r.cells].map(c=>c.textContent.replace(/\s+/g,' ').trim())));const esc=v=>'"'+String(v).replace(/"/g,'""')+'"';const csv=out.map(r=>r.map(esc).join(',')).join('\n');try{triggerFileDownload(csv,'table_'+new Date().toISOString().slice(0,10)+'.csv','text/csv')}catch(x){}}});
+    if(t.tHead)t.tHead.addEventListener('click',e=>{const th=e.target.closest('th');if(!th||!th.parentNode)return;const c=[...th.parentNode.cells].indexOf(th);if(st.sort===c)st.dir=-st.dir;else{st.sort=c;st.dir=1}run()})}
+  function run(){const rs=dataRows(t);rs.forEach(r=>r.classList.remove('tbl27-h','z27'));let list=rs;const q=st.q.trim().toLowerCase();
+    if(q)list=list.filter(r=>{let x=rowTxt.get(r);if(x===undefined||x.n!==r.textContent.length){x={n:r.textContent.length,t:r.textContent.toLowerCase()};rowTxt.set(r,x)}return x.t.indexOf(q)>-1});
+    if(dc>-1&&(st.from||st.to))list=list.filter(r=>{const d=iso((r.cells[dc]||{}).textContent);return d&&(!st.from||d>=st.from)&&(!st.to||d<=st.to)});
+    if(st.sort>-1){const c=st.sort,dir=st.dir;list=list.slice().sort((a,b)=>{const x=val(a,c),y=val(b,c);return(x<y?-1:x>y?1:0)*dir});list.forEach(r=>r.parentNode.appendChild(r))}
+    const size=st.size||list.length||1,pages=Math.max(1,Math.ceil(list.length/size));if(st.page>=pages)st.page=pages-1;const from=st.page*size,vis=list.slice(from,from+size);t.__vis=vis;const vs=new Set(vis);
+    rs.forEach(r=>{if(!vs.has(r))r.classList.add('tbl27-h')});vis.forEach((r,i)=>{if(i%2)r.classList.add('z27')});
+    const bb=t.__bar;bb.querySelector('[data-t=info]').textContent=list.length?('Showing '+(from+1)+'-'+(from+vis.length)+' of '+list.length+(list.length!==rs.length?' (filtered from '+rs.length+')':'')):'No rows match';
+    bb.querySelector('[data-t=prev]').disabled=st.page<=0;bb.querySelector('[data-t=next]').disabled=st.page>=pages-1;bb.querySelector('[data-t=size]').value=String(st.size);bb.querySelector('[data-t=q]').value!==st.q&&(bb.querySelector('[data-t=q]').value=st.q);
+    bb.querySelector('[data-t=dw]').style.display=bb.querySelector('[data-t=chips]').style.display=dc>-1?'':'none';bb.querySelector('[data-t=from]').value=st.from;bb.querySelector('[data-t=to]').value=st.to;
+    if(t.tHead&&t.tHead.rows[0])[...t.tHead.rows[0].cells].forEach((c,i)=>{c.classList.toggle('s-a',st.sort===i&&st.dir===1);c.classList.toggle('s-d',st.sort===i&&st.dir===-1)})}
+  t.__run=run;run()}
+let tm=null;function scan(){document.querySelectorAll('table').forEach(t=>{if(skip(t))return;try{const n=t.tBodies[0]?t.tBodies[0].rows.length:0;if(n>=MIN||t.__bar){const sig=n+':'+(t.tBodies[0]?t.tBodies[0].textContent.length:0);if(t.__sig===sig&&t.__bar&&t.__bar.isConnected)return;t.__sig=sig;apply(t)}}catch(e){console.error('tbl27',e)}})}
+const mo=new MutationObserver(m=>{if(m.every(x=>x.target.closest&&x.target.closest('.tbl27-bar')))return;clearTimeout(tm);tm=setTimeout(scan,300)});
+function boot(){mo.observe(document.body,{childList:true,subtree:true});scan()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();window.aarnaTables={scan,MIN};
+})();</script>
+<style id="aarna-v30-style">
+/* ---- responsive layout: phone, tablet, laptop ---- */
+#it6-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}#it6-grid .it6-card{margin:0}
+.it6{max-width:1280px;margin:0 auto}
+.it6-form{display:grid!important;grid-template-columns:1fr;gap:8px}.it6-form .wide{grid-column:1/-1}
+@media(min-width:700px){.it6-form{grid-template-columns:repeat(2,1fr)}}@media(min-width:1100px){.it6-form{grid-template-columns:repeat(3,1fr)}}
+.pt6-kp{display:grid!important;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:760px){.pt6-kp{grid-template-columns:repeat(4,1fr)}}
+.it6-tabs{overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.it6-tw,.overflow-x-auto{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#it6-modal .it6-mbox{width:min(600px,96vw);max-height:92dvh;overflow:auto}
+.tbl27-bar{position:sticky;top:var(--aarna-hdr,0px);z-index:5}
+@media(pointer:coarse){.it6-b,.tbl27-bar button,.it6-tab{min-height:42px}.it6-card{padding:12px}}
+@media(max-width:640px){
+ .it6 input,.it6 select,.tbl27-bar input,.tbl27-bar select{font-size:16px}
+ #it6-modal{align-items:flex-end!important}#it6-modal .it6-mbox{width:100vw;border-radius:18px 18px 0 0;max-height:90dvh}
+ .tbl27-bar input[type=search]{flex-basis:100%}.tbl27-bar{position:static}
+ .it6-act{flex-wrap:wrap}.it6-act>*{flex:1 1 46%}
+ .it6-dh h2{font-size:16px}
+ #tab-custdetails .cdlist thead{display:none}
+ #tab-custdetails .cdlist,#tab-custdetails .cdlist tbody{display:block}
+ #tab-custdetails .cdlist tr{display:block;border:1.5px solid #c7d2fe;border-radius:14px;margin:8px 0;padding:8px 12px;background:#fff}
+ #tab-custdetails .cdlist td{display:flex;justify-content:space-between;gap:10px;border:0!important;padding:3px 0!important;text-align:right}
+ #tab-custdetails .cdlist td::before{content:attr(data-label);font-weight:800;color:#64748b;font-size:10px;text-transform:uppercase;text-align:left}
+ #tab-custdetails .cdlist td.cdn{font-size:15px}
+}
+/* laptop: sections menu stays open on the left, content uses the full width */
+@media(min-width:1100px){
+ body:not(.ui-pro) #app-sidebar{transform:none!important;top:var(--aarna-hdr,76px);height:calc(100dvh - var(--aarna-hdr,76px));width:250px;z-index:35;box-shadow:none;border-right:1px solid rgba(255,255,255,.1)}
+ body:not(.ui-pro) #sidebar-scrim{display:none!important}
+ body:not(.ui-pro) main{margin-left:262px!important;margin-right:auto!important;max-width:1500px!important;width:calc(100% - 282px)!important}
+ body:not(.ui-pro) header button[aria-label="Open sections"]{display:none!important}
+ body:has(#tab-projectSelect:not(.hidden)) #app-sidebar{display:none!important}
+ body:has(#tab-projectSelect:not(.hidden)):not(.ui-pro) main{margin-left:auto!important;margin-right:auto!important;max-width:80rem!important;width:100%!important}
+ #it6-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+}
+</style>
+</body></html>
