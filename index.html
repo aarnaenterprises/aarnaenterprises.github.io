@@ -5173,8 +5173,7 @@ For Aarna Enterprises<br>
       triggerFileDownload(finalHTML, filename, 'text/html;charset=utf-8');
     }
 
-    function aarnaExpQty(n){try{return window.aarna16&&aarna16.toReturnOf?aarna16.toReturnOf(n):0}catch(e){return 0}}
- function getInventoryReportItems() {
+    function getInventoryReportItems() {
       const invMap = {};
       getDB(KEY_PURCHASES).forEach(p => (p.items || []).forEach(it => {
         if (!it.name) return;
@@ -5190,7 +5189,9 @@ For Aarna Enterprises<br>
       }));
       getReturns().forEach(r=>{const key=(r.item||'').trim().toLowerCase();if(!key)return;if(!invMap[key])invMap[key]={name:r.item,purchasedKg:0,soldKg:0};if(r.type==='sale')invMap[key].soldKg-=toAmount(r.qty);else if(r.type==='purchase')invMap[key].purchasedKg-=toAmount(r.qty);});
       getDB(KEY_STOCK_ADJUSTMENTS).forEach(a=>{const key=(a.item||'').trim().toLowerCase();if(!key)return;if(!invMap[key])invMap[key]={name:a.item,purchasedKg:0,soldKg:0};invMap[key].purchasedKg+=toAmount(a.qty);});
-      return Object.values(invMap).sort((a, b) => a.name.localeCompare(b.name)).map(it => { const x = aarnaExpQty(it.name); return { ...it, expiredKg: x, availableKg: it.purchasedKg - it.soldKg - x }; });
+      return Object.values(invMap).sort((a, b) => a.name.localeCompare(b.name)).map(it => ({
+        ...it, availableKg: it.purchasedKg - it.soldKg
+      }));
     }
 
     function shareInventoryWhatsApp() {
@@ -5345,7 +5346,12 @@ For Aarna Enterprises<br>
       });
       getReturns().forEach(r=>{const k=(r.item||'').trim().toLowerCase();if(!invMap[k])invMap[k]={name:r.item,purchasedKg:0,soldKg:0};if(r.type==='sale')invMap[k].soldKg-=toAmount(r.qty);else if(r.type==='purchase')invMap[k].purchasedKg-=toAmount(r.qty);});
 
-      inventoryFilterCache = Object.values(invMap).map(item => { const x = aarnaExpQty(item.name); return { name: item.name, purchasedKg: item.purchasedKg, soldKg: item.soldKg, expiredKg: x, availableKg: item.purchasedKg - item.soldKg - x }; }).sort((a, b) => a.name.localeCompare(b.name));
+      inventoryFilterCache = Object.values(invMap).map(item => ({
+        name: item.name,
+        purchasedKg: item.purchasedKg,
+        soldKg: item.soldKg,
+        availableKg: item.purchasedKg - item.soldKg
+      })).sort((a, b) => a.name.localeCompare(b.name));
       filterInventoryTable();
 
       renderOfflineAI(invMap, bills, payments, customers);
@@ -5547,7 +5553,7 @@ For Aarna Enterprises<br>
       addSheet('Suppliers', getDB(KEY_SUPPLIERS).map(x=>({'Supplier':x.name,'Phone':x.phone||'','Address':x.address||''})), 'No suppliers');
       addSheet('Expenses', getDB(KEY_EXPENSES).map(x=>({'Date':x.date,'Expense Name':x.title,'Type':x.type||'Other','Remark':x.remark||'','Amount':x.amount})), 'No expenses');
       addSheet('Customers', customers.map(c=>({'Customer Name':c.name,'Phone':c.phone,'Address':c.address,'GSTIN':c.gstin||'','Notes':c.notes||''})), 'No customers');
-      addSheet('Inventory Stock', getInventoryReportItems().map((it,i)=>({'S.No.':i+1,'Item Name':it.name,'Unit':aarnaUnit(it.name),'Purchased':it.purchasedKg,'Sold':it.soldKg,'Expired / to return':it.expiredKg||0,'Available':it.availableKg,'Status':it.availableKg<=0?'Out of Stock':it.availableKg<=aarnaLow(it.name)?'Low Stock':'In Stock'})), 'No inventory entries');
+      addSheet('Inventory Stock', getInventoryReportItems().map((it,i)=>({'S.No.':i+1,'Item Name':it.name,'Unit':aarnaUnit(it.name),'Purchased':it.purchasedKg,'Sold':it.soldKg,'Available':it.availableKg,'Status':it.availableKg<=0?'Out of Stock':it.availableKg<=aarnaLow(it.name)?'Low Stock':'In Stock'})), 'No inventory entries');
       addSheet('Reminders', reminders.map(r=>({'Title':r.title||r.name||'','Type':r.type||'','Due Date':r.dueDate||r.date||'','Customer':r.customerName||'','Phone':r.phone||'','Amount':r.amount||'','Completed':!!r.completed,'Notes':r.notes||r.description||''})), 'No reminders');
       addSheet('Item Master', itemMaster.map(it=>({'Item Name':typeof it==='string'?it:(it.name||it.itemName||''),'Unit':it.unit||'KG','Category':it.category||'','Rate':it.rate||''})), 'No item master records');
       addSheet('Recycle Bin', recycleBin.map(r=>({'Type':r.type||'','Deleted At':r.deletedAt||'','Record ID':r.id||'','Name':(r.data&&(r.data.customerName||r.data.supplier))||''})), 'Recycle bin empty');
@@ -6128,7 +6134,7 @@ For Aarna Enterprises<br>
         <td class="p-2 border border-slate-200"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${b.type==='1'?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800'}">${b.type==='1'?'1st (Credit)':'2nd (Tax)'}</span></td>
         <td class="p-2 border border-slate-200 font-bold text-indigo-700">${aarnaLedgerSafe(b.invoiceNo||'-')}</td>
         <td class="p-2 border border-slate-200">${aarnaLedgerSafe(b.date||'-')}</td>
-        <td class="p-2 border border-slate-200 font-semibold text-slate-800">${aarnaLedgerSafe(b.customerName||'-')}</td>
+        <td class="p-2 border border-slate-200 font-semibold text-slate-800">${aarnaLedgerSafe(b.customerName||'-')}${(b.expiryReturns&&b.expiryReturns.length)?'<div class="text-[10px] text-rose-700 font-bold">Expiry return -\u20B9'+b.expiryReturns.reduce((a,x)=>a+(Number(x.total)||0),0).toFixed(0)+'</div>':''}</td>
         <td class="p-2 border border-slate-200 text-right font-bold tabular-nums">₹${sale.toFixed(2)}</td>
         <td class="p-2 border border-slate-200 text-right text-emerald-600 font-semibold tabular-nums">₹${received.toFixed(2)}</td>
         <td class="p-2 border border-slate-200 text-right font-bold tabular-nums ${pending>0.009?'text-rose-600':'text-emerald-700'}">₹${pending.toFixed(2)}</td>
@@ -6381,9 +6387,8 @@ body.aarna-printing-bill .no-print { display: none !important; }
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     var auth = firebase.auth(), db = firebase.firestore();
 
-    var DKEY = "aarna_fb_lastsync_session", REG = "aarna_projects_registry_v1";
-    var isApplyingRemote = false, pushing = false, knownTs = 0, lastPushed = "", curUid = null, pushTimer = null;
-    var remoteChanged = false, pendingReload = false;
+    var DKEY = "aarna_fb_lastsync_session";
+    var isApplyingRemote = false, pushing = false, knownTs = 0, lastPushed = "", curUid = null, pushTimer = null, remoteChanged = false;
     var nat = function () { return window.__aarnaNativeStorage; };
     function rawGet(k) { var ns = nat(); return ns && ns.get ? ns.get.call(localStorage, k) : localStorage.getItem(k); }
     function rawSet(k, v) { var ns = nat(); return ns && ns.set ? ns.set.call(localStorage, k, v) : localStorage.setItem(k, v); }
@@ -6411,9 +6416,11 @@ body.aarna-printing-bill .no-print { display: none !important; }
       var P = Storage.prototype, set0 = P.setItem, get0 = P.getItem;
       P.setItem = function (k, v) {
         if (this === localStorage && typeof k === "string" && k.indexOf("aarna_") === 0) {
-          try { if (/^aarna_v\d+_/.test(k) && typeof v === "string" && v.charCodeAt(0) === 91) v = stamp(k, v); } catch (e) { console.error("stamp", e); }
+          try {
+            if (/^aarna_v\d+_/.test(k) && typeof v === "string" && v.charCodeAt(0) === 91) v = stamp(k, v);
+          } catch (e) { console.error("stamp", e); }
           var r = set0.call(this, k, v);
-          if (!isApplyingRemote) schedulePush(1200);
+          if (k !== DKEY && !isApplyingRemote) schedulePush(1200);
           return r;
         }
         return set0.call(this, k, v);
@@ -6448,7 +6455,7 @@ body.aarna-printing-bill .no-print { display: none !important; }
 
     function mergeArrays(local, remote, binIds, tomb) {
       var out = [], idx = new Map(), seen = new Set();
-      var dead = function (x) { var t = tomb && tomb[String(x.id)]; return !!t && t > (x._u || 0); };
+      var dead = function (x) { return tomb && tomb[String(x.id)] > (x._u || 0); };
       local.forEach(function (x) {
         if (hasId(x)) { if (dead(x)) return; idx.set(String(x.id), out.length); }
         else seen.add("j:" + JSON.stringify(x));
@@ -6496,7 +6503,7 @@ body.aarna-printing-bill .no-print { display: none !important; }
       var n = 0;
       Object.keys(parsed).forEach(function (k) {
         if (k === "aarna_projects_active_v1") return;
-        if (k === REG && window.aarnaMergeRegistry) { var before = rawGet(k), merged = window.aarnaMergeRegistry(before, parsed[k]); if (merged !== before) { rawSet(k, merged); n++; } return; }
+        if (k === "aarna_projects_registry_v1" && window.aarnaMergeRegistry) { var rm = window.aarnaMergeRegistry(rawGet(k), parsed[k]); if (rm !== rawGet(k)) { rawSet(k, rm); n++; } return; }
         var binKey = k.replace(/aarna_v\d+_[a-z_]+$/, "aarna_v2_recycle_bin"), binIds = new Set();
         try { JSON.parse(rawGet(binKey) || "[]").forEach(function (b) { if (b && b.data && b.data.id != null) binIds.add(String(b.data.id)); }); } catch (e) {}
         var m = mergeValue(k, rawGet(k), parsed[k], binIds, tombFor(k, parsed));
@@ -6525,16 +6532,13 @@ body.aarna-printing-bill .no-print { display: none !important; }
             return { ok: true, hash: snap.hash, ts: ts };
           });
           if (res.conflict) {
-            var regB = rawGet(REG), n = 0;
-            isApplyingRemote = true; try { n = mergeRemote(JSON.parse(res.conflict.payload)); } finally { isApplyingRemote = false; }
-            if (rawGet(REG) !== regB) pendingReload = true;
-            if (n > 0) remoteChanged = true;
-            knownTs = res.conflict.updatedAt || 0; continue;
+            var n = 0; isApplyingRemote = true; try { n = mergeRemote(JSON.parse(res.conflict.payload)); } finally { isApplyingRemote = false; }
+            knownTs = res.conflict.updatedAt || 0; if (n > 0) remoteChanged = true; continue;
           }
           lastPushed = res.hash; knownTs = res.ts; setSyncedDigest(digest(snapshotLocal().hash));
-          setStatus("\uD83D\uDFE2 Synced"); pushing = false;
+          setStatus("\uD83D\uDFE2 Synced"); if (!quiet) toast("\u2705 Data synced successfully");
+          pushing = false;
           if (remoteChanged) { remoteChanged = false; applyWhenIdle(); }
-          else if (!quiet) toast("\u2705 Data synced successfully");
           return true;
         }
         throw new Error("too many conflicts");
@@ -6545,7 +6549,6 @@ body.aarna-printing-bill .no-print { display: none !important; }
       }
     }
 
-    /* ---------- show data from another device in the background: no page reload, you stay where you are ---------- */
     var lastInput = 0;
     document.addEventListener("input", function () { lastInput = Date.now(); }, true);
     function currentTabName() { var s = document.querySelector("main section[id^='tab-']:not(.hidden)"); return s ? s.id.slice(4) : ""; }
@@ -6555,7 +6558,7 @@ body.aarna-printing-bill .no-print { display: none !important; }
         if (v("bill-cust-name") || v("pur-supplier")) return true;
         var rows = document.querySelectorAll("#billing-items-tbody .item-name,#purchase-items-tbody .pur-item-name");
         for (var i = 0; i < rows.length; i++) if (rows[i].value && rows[i].value.trim()) return true;
-        var m = document.querySelector("#it6-modal,#print-modal");
+        var m = document.querySelector("#it6-modal,#print-modal,.aarna-modal");
         if (m && m.offsetParent !== null && !m.classList.contains("hidden")) return true;
       } catch (e) {}
       return false;
@@ -6563,21 +6566,17 @@ body.aarna-printing-bill .no-print { display: none !important; }
     function userBusy() {
       var a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(button|checkbox|radio|submit|range)$/i.test(a.type || "")) return true;
-      return Date.now() - lastInput < 3000 || formsBusy();
+      return Date.now() - lastInput < 4000 || formsBusy();
     }
-    function softRefresh() {
-      var y = window.scrollY;
-      try { if (window.aarnaFlush) window.aarnaFlush(); } catch (e) {}
-      var tab = currentTabName();
-      try { if (tab && tab !== "projectSelect" && window.switchTab) window.switchTab(tab); } catch (e) { console.error(e); }
-      try { if (window.renderDashboard) window.renderDashboard(); } catch (e) {}
-      setTimeout(function () { try { window.scrollTo(0, y); } catch (e) {} }, 60);
-      setStatus("\uD83D\uDFE2 Synced");
-      var bt = document.getElementById("fb-apply-btn"); if (bt) bt.style.display = "none";
-      toast("\u2705 Data synced successfully");
-    }
-    function doReload() { try { sessionStorage.setItem("aarna_open_after_reload", "1"); sessionStorage.setItem("aarna_resume_tab", currentTabName()); sessionStorage.setItem("aarna_sync_toast", "1"); } catch (e) {} location.reload(); }
     var applyTimer = null;
+    function doReload() {
+      try {
+        sessionStorage.setItem("aarna_open_after_reload", "1");
+        sessionStorage.setItem("aarna_resume_tab", currentTabName());
+        sessionStorage.setItem("aarna_sync_toast", "1");
+      } catch (e) {}
+      location.reload();
+    }
     function applyWhenIdle() {
       clearTimeout(applyTimer);
       if (pushing) { applyTimer = setTimeout(applyWhenIdle, 800); return; }
@@ -6586,9 +6585,9 @@ body.aarna-printing-bill .no-print { display: none !important; }
         var bt = document.getElementById("fb-apply-btn"); if (bt) { bt.textContent = "Apply now"; bt.style.display = "inline-block"; }
         applyTimer = setTimeout(applyWhenIdle, 2000); return;
       }
-      if (pendingReload) { pendingReload = false; doReload(); } else softRefresh();
+      doReload();
     }
-    window.__aarnaApplyNow = function () { if (pendingReload) { pendingReload = false; doReload(); } else softRefresh(); };
+    window.__aarnaApplyNow = doReload;
 
     document.getElementById("fb-login-btn").onclick = async function () {
       var email = document.getElementById("fb-email").value.trim(), pass = document.getElementById("fb-pass").value;
@@ -6601,7 +6600,7 @@ body.aarna-printing-bill .no-print { display: none !important; }
       try { await auth.createUserWithEmailAndPassword(email, pass); msg(""); } catch (e) { msg(e.message); }
     };
     document.getElementById("fb-logout-btn").onclick = function () { auth.signOut(); };
-    var applyBtn = document.getElementById("fb-apply-btn"); applyBtn.style.display = "none"; applyBtn.onclick = function () { window.__aarnaApplyNow(); };
+    var applyBtn = document.getElementById("fb-apply-btn"); applyBtn.style.display = "none"; applyBtn.onclick = doReload;
 
     auth.onAuthStateChanged(function (user) {
       if (!user) {
@@ -6621,26 +6620,22 @@ body.aarna-printing-bill .no-print { display: none !important; }
           var local = snapshotLocal();
           if (!remoteHash || remoteHash === local.hash) { knownTs = ts; setSyncedDigest(digest(local.hash)); setStatus("\uD83D\uDFE2 Synced"); return; }
           if (remoteHash === lastPushed) { knownTs = ts; return; }
-          var synced = getSyncedDigest(), localDirty = !synced || digest(local.hash) !== synced;
-          var regB = rawGet(REG), n = 0;
+          var synced = getSyncedDigest(), localDirty = !synced || digest(local.hash) !== synced, n = 0;
           isApplyingRemote = true;
           var parsed = JSON.parse(remoteHash);
           try {
             if (!localDirty) {
               Object.keys(parsed).forEach(function (k) {
                 if (k === "aarna_projects_active_v1") return;
-                if (k === REG && window.aarnaMergeRegistry) { rawSet(k, window.aarnaMergeRegistry(rawGet(k), parsed[k])); return; }
+                if (k === "aarna_projects_registry_v1" && window.aarnaMergeRegistry) { rawSet(k, window.aarnaMergeRegistry(rawGet(k), parsed[k])); return; }
                 rawSet(k, parsed[k]);
               });
               setSyncedDigest(digest(snapshotLocal().hash));
             } else { n = mergeRemote(parsed); }
           } finally { isApplyingRemote = false; }
           knownTs = ts;
-          if (rawGet(REG) !== regB) pendingReload = true;
-          if (localDirty) {
-            remoteChanged = n > 0; setStatus("\uD83D\uDFE1 Merging with cloud data...");
-            pushToCloud(user.uid, true).then(function (ok) { if (!ok && remoteChanged) { remoteChanged = false; applyWhenIdle(); } });
-          } else { setStatus("\uD83D\uDFE1 New data from another device"); applyWhenIdle(); }
+          if (localDirty) { remoteChanged = n > 0; setStatus("\uD83D\uDFE1 Merging with cloud data..."); pushToCloud(user.uid, true).then(function (ok) { if (!ok && remoteChanged) { remoteChanged = false; applyWhenIdle(); } }); }
+          else { setStatus("\uD83D\uDFE1 New data from another device"); applyWhenIdle(); }
         } catch (e) { isApplyingRemote = false; console.error("cloud merge failed", e); }
       }, function (err) { setStatus("\uD83D\uDD34 Cloud connection problem (" + (err && err.code || "error") + ")"); });
 
@@ -9484,7 +9479,6 @@ const csvDl=(rows,name)=>{const esc=v=>'"'+String(v==null?'':v).replace(/"/g,'""
 
 /* ---------- data helpers ---------- */
 let _cc=null,_ct=0;
-window.aarnaFlushPro=function(){_cc=null;_ct=0};
 function costs(){if(_cc&&Date.now()-_ct<3000)return _cc;const m={};
   getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(it=>{const k=L(it.name);if(!k)return;const q=num(it.qty);if(q<=0)return;const r=num(it.rate),g=num(it.igst);
     const o=m[k]=m[k]||{q:0,inc:0,ex:0};const sf=(window.aarnaSchemeF?aarnaSchemeF(p):1);o.q+=q;o.inc+=(num(it.total)||q*r*(1+g/100))*sf;o.ex+=q*r*sf}));
@@ -9516,8 +9510,8 @@ function supDues(){const ps=getDB(KEY_PURCHASES),pay=getDB(KEY_SUPPLIER_PAYMENTS
     return{key:k,name:c.name,purchases:list.reduce((a,x)=>a+x.total,0),paid:c.paid,total,days:d,due,left,open,list,pays:c.pays,opening:c.opening,lastPay:c.lastPay,fresh,advance:Math.max(0,pool)}}).sort((a,b)=>(a.left==null?9e9:a.left)-(b.left==null?9e9:b.left))}
 function stockRows(){const mv=getStockMovementRows(),cm=costs(),since=new Date(Date.now()-30*864e5).toISOString().slice(0,10),sold={},mins=jget(K.stmin,{}),st=S();
   getDB(KEY_BILLS).filter(b=>String(b.date)>=since).forEach(b=>(b.items||[]).forEach(it=>{const k=L(it.name);sold[k]=(sold[k]||0)+num(it.qty)}));
-  return mv.map(r=>{const k=L(r.name),d=(sold[k]||0)/30,exp=(window.aarna16&&aarna16.toReturnOf)?aarna16.toReturnOf(r.name):0,stock=r.balance-exp,itx=window.aarna16?aarna16.findItem(r.name):null,ikg=itx&&itx.unit&&itx.unit.toLowerCase()!=='kg'?(num(itx.kgPerUnit)||1):1,min=(itx&&num(itx.minStock)>0)?num(itx.minStock):(mins[k]!=null?num(mins[k]):Math.max(num(window.aarnaPS?window.aarnaPS().minDef:0),Math.ceil(d*7))),c=cm[k];
-    return{key:k,name:r.name,stock,exp,daily:d,min,days:d>0?stock/d:Infinity,sug:Math.max(0,Math.ceil(d*st.reorderDays-stock)),cost:c?c.cInc:0,hasCost:!!c,sale:r.sale}}).sort((a,b)=>a.days-b.days)}
+  return mv.map(r=>{const k=L(r.name),d=(sold[k]||0)/30,stock=r.balance,itx=window.aarna16?aarna16.findItem(r.name):null,ikg=itx&&itx.unit&&itx.unit.toLowerCase()!=='kg'?(num(itx.kgPerUnit)||1):1,min=(itx&&num(itx.minStock)>0)?num(itx.minStock):(mins[k]!=null?num(mins[k]):Math.max(num(window.aarnaPS?window.aarnaPS().minDef:0),Math.ceil(d*7))),c=cm[k];
+    return{key:k,name:r.name,stock,daily:d,min,days:d>0?stock/d:Infinity,sug:Math.max(0,Math.ceil(d*st.reorderDays-stock)),cost:c?c.cInc:0,hasCost:!!c,sale:r.sale}}).sort((a,b)=>a.days-b.days)}
 const modeOf=m=>/cash/i.test(m||'')?'cash':/upi|phonepe|gpay|paytm|google/i.test(m||'')?'upi':'bank';
 
 function allBatches(){const out=jget(K.batches,[]).map(b=>Object.assign({src:'Manual'},b));
@@ -9575,15 +9569,15 @@ function applyPrices(){const nm=$('bill-cust-name');if(!nm)return 0;const ck=L(n
   document.querySelectorAll('#billing-items-tbody tr').forEach(r=>{const it=r.querySelector('.item-name'),rt=r.querySelector('.item-rate');if(!it||!rt)return;const p=pl[L(it.value)];const v=p&&p['r'+type];const uS=r.querySelector('.item-qty-unit'),fq=(uS&&L(uS.value)!=='kg')?(num((r.querySelector('.item-kg-per-unit')||{}).value)||1):1,dv=Math.round(v*fq*100)/100;if(v&&num(rt.value)!==dv){rt.value=dv;rt.dispatchEvent(new Event('input',{bubbles:true}));n++}});return n}
 
 /* ---------- STOCK ---------- */
-function rStock(){const R=stockRows(),st=S(),bat=allBatches(),t=today(),XR=window.aarnaExpiryRows?aarnaExpiryRows():[],xQty=XR.reduce((a,x)=>a+x.toReturn,0),xN=XR.filter(x=>x.toReturn>0.0001).length;
+function rStock(){const R=stockRows(),st=S(),bat=allBatches(),t=today(),XL=window.aarnaExpiredLedger?aarnaExpiredLedger():[],xQty=XL.reduce((a,x)=>a+Math.max(0,x.balance),0),xOf=n=>XL.filter(x=>L(x.name)===L(n)).reduce((a,x)=>a+x.balance,0);
   const low=R.filter(r=>r.stock>0&&r.stock<=r.min).length,out=R.filter(r=>r.stock<=0).length,miss=R.filter(r=>r.sale>0&&!r.hasCost);
   const exp=bat.filter(b=>num(b.qty)>0&&b.expiry&&dd(b.expiry,t)<=30).length,val=R.reduce((a,r)=>a+Math.max(0,r.stock)*r.cost,0);
-  const kp='<div class="bi5-kpis">'+K5('k-s','fa-box','Items tracked',R.length,'Stock value '+inr0(val))+K5('k-e','fa-arrow-down-short-wide','Low stock',low,'At or below minimum')+K5('k-r','fa-ban','Out of stock',out,'Reorder now')+K5('k-d','fa-hourglass-end','Expiring \u2264 30 days',exp,'From batch list')+K5('k-x','fa-rotate-left','Expired stock',xQty.toFixed(0),xN+' batch(es) to return')+'</div>';
-  const reo=R.map(r=>tr(['<b>'+E(r.name)+'</b>','<b style="color:'+(r.stock<=0?'#be123c':r.stock<=r.min?'#b45309':'#047857')+'">'+r.stock.toFixed(1)+'</b>',(r.exp>0.0001?'<b style="color:#be123c">'+r.exp.toFixed(1)+'</b>':'-'),r.daily?r.daily.toFixed(2)+'/day':'-',r.days===Infinity?'-':(r.days<0?0:r.days).toFixed(0)+' d','<input class="pro5-in st-min" data-i="'+E(r.key)+'" type="number" step="1" value="'+r.min+'" style="width:64px">',r.sug?'<b>'+r.sug+' '+(window.aarnaUnit?aarnaUnit(r.name):'')+'</b>':'-']));
+  const kp='<div class="bi5-kpis">'+K5('k-s','fa-box','Items tracked',R.length,'Stock value '+inr0(val))+K5('k-e','fa-arrow-down-short-wide','Low stock',low,'At or below minimum')+K5('k-r','fa-ban','Out of stock',out,'Reorder now')+K5('k-d','fa-hourglass-end','Expiring \u2264 30 days',exp,'From batch list')+K5('k-x','fa-rotate-left','Expired stock',xQty.toFixed(0),'From customers, to return')+'</div>';
+  const reo=R.map(r=>tr(['<b>'+E(r.name)+'</b>','<b style="color:'+(r.stock<=0?'#be123c':r.stock<=r.min?'#b45309':'#047857')+'">'+r.stock.toFixed(1)+'</b>',xOf(r.name)>0.0001?'<b style="color:#be123c">'+xOf(r.name).toFixed(1)+'</b>':'-',r.daily?r.daily.toFixed(2)+'/day':'-',r.days===Infinity?'-':(r.days<0?0:r.days).toFixed(0)+' d','<input class="pro5-in st-min" data-i="'+E(r.key)+'" type="number" step="1" value="'+r.min+'" style="width:64px">',r.sug?'<b>'+r.sug+' '+(window.aarnaUnit?aarnaUnit(r.name):'')+'</b>':'-']));
   const share=R.filter(r=>r.sug>0);
-  let h=kp+card('Reorder suggestions (based on last 30 days sales, covers '+st.reorderDays+' days)','fa-cart-flatbed','<div class="pro5-act">'+btn('reoShare','<i class="fa-brands fa-whatsapp"></i> Share reorder list ('+share.length+')','','g')+btn('reoCsv','<i class="fa-solid fa-file-csv"></i> CSV')+'</div>'+tbl(['Item','Available','Expired stock','Sales','Days left','Min','Suggest order'],reo));
+  let h=kp+card('Reorder suggestions (based on last 30 days sales, covers '+st.reorderDays+' days)','fa-cart-flatbed','<div class="pro5-act">'+btn('reoShare','<i class="fa-brands fa-whatsapp"></i> Share reorder list ('+share.length+')','','g')+btn('reoCsv','<i class="fa-solid fa-file-csv"></i> CSV')+'</div>'+tbl(['Item','Stock','Expired','Sales','Days left','Min','Suggest order'],reo));
   h+=card('Items sold without purchase cost','fa-circle-exclamation',miss.length?tbl(['Item','Sold'],miss.map(r=>tr(['<b>'+E(r.name)+'</b>',r.sale.toFixed(1)]))):'<div class="bi5-ins good"><i class="fa-solid fa-check"></i><span>Every sold item has a purchase cost record.</span></div>');
-  h+=window.aarnaExpiryCard?aarnaExpiryCard(XR,card,tbl,tr,btn,E):'';
+  h+=window.aarnaExpiryCard?aarnaExpiryCard(card,tbl,tr,btn,E):'';
  const bro=bat.slice().sort((a,b)=>String(a.expiry||'9').localeCompare(String(b.expiry||'9'))).map(b=>{const d=b.expiry?dd(b.expiry,t):null;return tr(['<b>'+E(b.item)+'</b>',E(b.batch||'-'),num(b.qty),b.expiry?E(b.expiry):'-',d==null?'-':'<span class="bi5-tag '+(d<=30?'r':'')+'">'+(d<0?'Expired '+(-d)+' d':d+' d')+'</span>',E(b.src||''),b.derived?btn('batPur','<i class="fa-solid fa-pen"></i> Edit in purchase','data-pid="'+E(b.pid)+'"'):btn('batEdit','<i class="fa-solid fa-pen"></i> Edit','data-id="'+E(b.id)+'"')+btn('batDel','<i class="fa-solid fa-trash"></i>','data-id="'+E(b.id)+'"')])});
   h+=card('Batch and expiry (entered in Purchase, or added here)','fa-calendar-xmark','<div class="pro5-act"><input id="bt-item" class="pro5-in" list="global-items-datalist" placeholder="Item"><input id="bt-no" class="pro5-in" placeholder="Batch no." style="width:90px"><input id="bt-qty" class="pro5-in" type="number" placeholder="Qty" style="width:80px"><input id="bt-exp" class="pro5-in" type="date" title="Expiry date">'+btn('batAdd','<i class="fa-solid fa-plus"></i> Add','','p')+'</div><p style="font-size:10px;color:#64748b;margin:4px 0">Batch no. and expiry are entered on each item row in the Purchase screen and appear here automatically. Quantities do not reduce when you bill.</p>'+tbl(['Item','Batch','Qty','Expiry','Left','Source','']  ,bro));
   const cnt=R.map(r=>tr(['<b>'+E(r.name)+'</b>',r.stock.toFixed(2),'<input class="pro5-in sc-in" data-i="'+E(r.name)+'" data-s="'+r.stock+'" data-c="'+r.cost+'" type="number" step="0.01" placeholder="Count" style="width:84px">','<span class="sc-d">-</span>']));
@@ -9979,7 +9973,7 @@ if(typeof oep==='function')window.editPurchase=function(id){const r=oep.apply(th
 const odp=window.deletePurchase;
 if(typeof odp==='function')window.deletePurchase=function(id){const r=odp.apply(this,arguments);try{if(!getDB(KEY_PURCHASES).find(p=>p.id===id)){const l=getDB(KEY_SUPPLIER_PAYMENTS),k=l.filter(x=>x.purchaseId!==id);if(k.length!==l.length)setDB(KEY_SUPPLIER_PAYMENTS,k)}}catch(e){}return r};
 /* history badges */
-function decoratePurchases(){const tb=$('purchase-tbody');if(!tb)return;const ps=getDB(KEY_PURCHASES),pays=getDB(KEY_SUPPLIER_PAYMENTS);tb.querySelectorAll('tr').forEach(tr=>{if(tr.querySelector('.pay5-badge'))return;const b=tr.querySelector('button[onclick^="editPurchase("]');if(!b)return;const m=/editPurchase\('([^']+)'\)/.exec(b.getAttribute('onclick'));if(!m)return;const p=ps.find(x=>x.id===m[1]);if(!p)return;
+function decoratePurchases(){const tb=$('purchase-tbody');if(!tb)return;const ps=getDB(KEY_PURCHASES),pays=getDB(KEY_SUPPLIER_PAYMENTS);tb.querySelectorAll('tr').forEach(tr=>{window.aarnaExrTag&&aarnaExrTag(tr,ps);if(tr.querySelector('.pay5-badge'))return;const b=tr.querySelector('button[onclick^="editPurchase("]');if(!b)return;const m=/editPurchase\('([^']+)'\)/.exec(b.getAttribute('onclick'));if(!m)return;const p=ps.find(x=>x.id===m[1]);if(!p)return;
   const pt=p.payTerms;if(!pt)return;const paid=pays.filter(x=>x.purchaseId===p.id).reduce((a,x)=>a+num(x.amount),0),tot=num(p.grandTotal),bal=Math.max(0,tot-paid);
   const sp=document.createElement('div');sp.className='pay5-badge';sp.innerHTML=paid>=tot-0.5&&tot>0?'<span class="pb g">PAID</span>':(paid>0?'<span class="pb a">PART PAID '+inr0(paid)+'</span>':'<span class="pb r">CREDIT</span>')+(bal>0.5&&pt&&pt.dueDate?' <span class="pb">pay by '+E(pt.dueDate)+'</span>':'');tr.children[1].appendChild(sp)})}
 /* ================= preview with unit columns ================= */
@@ -9990,8 +9984,8 @@ function rebuildPreview(id){const b=getDB(KEY_BILLS).find(x=>String(x.id)===Stri
   const th=(t,c)=>'<th class="border border-slate-300 p-1.5 '+(c||'text-right')+'">'+t+'</th>';
   head.className=t2?'aarna-tax-table-head':'bg-slate-100';head.innerHTML=th('Item','text-left')+th('Qty')+th('Unit','text-center')+th('Rate / Unit')+(t2?th('IGST %')+th('GST Amt'):'')+th(t2?'Total incl. GST':'Total (\u20B9)');
   tb.innerHTML='';(b.items||[]).forEach(it=>{const q=qtyTxt(it),dr=it.displayRate!=null?num(it.displayRate):num(it.rate),taxable=num(it.qty)*num(it.rate),gst=num(it.gstAmount!=null&&it.gstAmount!==''?it.gstAmount:taxable*num(it.igst)/100),total=num(it.total)||(t2?taxable+gst:taxable);
-    const cells=[[E(it.name)+((it.expiryReturn||num(it.qty)<0)?' <b style="color:#be123c">(Expiry return)</b>':''),'text-left'],[q.q],[E(q.u)+(q.base?'<div style="font-size:8px;color:#64748b">'+q.base+'</div>':''),'text-center'],['\u20B9'+dr.toFixed(2)]];if(t2){cells.push([num(it.igst).toFixed(2)+'%']);cells.push(['\u20B9'+gst.toFixed(2)])}cells.push(['\u20B9'+total.toFixed(2)]);
-    const tr=document.createElement('tr');tr.innerHTML=cells.map(c=>'<td class="border border-slate-300 p-1.5 '+(c[1]||'text-right')+' tabular-nums">'+c[0]+'</td>').join('');tb.appendChild(tr)})}
+    const cells=[[E(it.name),'text-left'],[q.q],[E(q.u)+(q.base?'<div style="font-size:8px;color:#64748b">'+q.base+'</div>':''),'text-center'],['\u20B9'+dr.toFixed(2)]];if(t2){cells.push([num(it.igst).toFixed(2)+'%']);cells.push(['\u20B9'+gst.toFixed(2)])}cells.push(['\u20B9'+total.toFixed(2)]);
+    const tr=document.createElement('tr');tr.innerHTML=cells.map(c=>'<td class="border border-slate-300 p-1.5 '+(c[1]||'text-right')+' tabular-nums">'+c[0]+'</td>').join('');tb.appendChild(tr)});(b.expiryReturns||[]).forEach(x=>{const gst=t2?num(x.total)-num(x.qty)*num(x.rate):0,cells=[[E(x.name)+' <b style="color:#be123c">(Expiry return)</b>','text-left'],['-'+num(x.qty)],['-','text-center'],['\u20B9'+num(x.rate).toFixed(2)]];if(t2){cells.push([num(x.igst).toFixed(2)+'%']);cells.push(['-\u20B9'+gst.toFixed(2)])}cells.push(['-\u20B9'+num(x.total).toFixed(2)]);const tr=document.createElement('tr');tr.style.color='#be123c';tr.innerHTML=cells.map(c=>'<td class="border border-slate-300 p-1.5 '+(c[1]||'text-right')+' tabular-nums">'+c[0]+'</td>').join('');tb.appendChild(tr)})}
 const opm=window.previewBillModal;
 if(typeof opm==='function')window.previewBillModal=function(id){const r=opm.apply(this,arguments);try{rebuildPreview(id)}catch(e){console.error('preview',e)}return r};
 /* ================= defaults when opening New Bill / Purchase ================= */
@@ -10109,12 +10103,10 @@ function batchData_0(name){const k=L(name),map=new Map();let totalSoldAssigned=0
   let un=Math.max(0,totalSold-totalSoldAssigned);const byDate=[...map.values()].sort((a,b)=>(a.code==='(no batch)'?0:1)-(b.code==='(no batch)'?0:1)||String(a.date).localeCompare(String(b.date))||String(a.pid).localeCompare(String(b.pid)));
   byDate.forEach(b=>{const av=freeOf(b);const take=Math.min(Math.max(av,0),un);b.soldAuto=take;un-=take;b.available=av-take});
   if(un>1e-9){let nb=map.get('(no batch)');if(!nb){nb=mkB('(no batch)',{date:'',inv:'Sold before purchase',pid:'NEG'});nb.rateEx=0;nb.rateInc=0;nb.soldAuto=0;nb.available=0;byDate.push(nb)}nb.soldAuto+=un;nb.available-=un}
-  {const tdy=today(),hold={};getDB(KEY_BILLS).forEach(bl=>(bl.items||[]).forEach(it=>{if(L(it.name)!==k)return;if((it.expiryReturn||num(it.qty)<0)&&!it.supplierReturned){const c=(it.batch&&map.has(it.batch))?it.batch:'(no batch)';hold[c]=(hold[c]||0)+Math.abs(num(it.qty))}}));
-    byDate.forEach(b=>{const av=Math.max(b.available,0),h=Math.min(hold[b.code]||0,av),ex=!!(b.expiry&&b.code!=='(no batch)'&&String(b.expiry)<tdy);b.hold=h;b.expired=ex;b.toReturn=ex?av:h;b.sellable=ex?0:Math.max(av-h,0)})}
   return byDate.sort((a,b)=>String(a.expiry||'9999').localeCompare(String(b.expiry||'9999'))||String(a.date).localeCompare(String(b.date))||String(a.pid).localeCompare(String(b.pid)))}
 let _gen=0,_bc=new Map(),_sm=null,_retCache=null;
 function batchData(name){const k=L(name),c=_bc.get(k);if(c)return c;const v=batchData_0(name);_bc.set(k,v);return v}
-function itemStock(name){if(!_sm){try{_sm=new Map();getStockMovementRows().forEach(r=>_sm.set(L(r.name),r.balance-batchData(r.name).reduce((a,b)=>a+num(b.toReturn),0)))}catch(e){_sm=new Map()}}return _sm.get(L(name))||0}
+function itemStock(name){if(!_sm){try{_sm=new Map();getStockMovementRows().forEach(r=>_sm.set(L(r.name),r.balance))}catch(e){_sm=new Map()}}return _sm.get(L(name))||0}
 {const _sd=window.setDB;if(typeof _sd==='function')window.setDB=function(){_gen++;_bc=new Map();_sm=null;_pa=null;return _sd.apply(this,arguments)}}
 /* ---------- cost lookup ---------- */
 let _pa=null,_pat=0;const PA=()=>{if(_pa&&Date.now()-_pat<2500)return _pa;_pa=purchaseAgg();_pat=Date.now();return _pa};
@@ -10139,7 +10131,7 @@ function allProfit_0(from,to){const bills=getDB(KEY_BILLS).filter(b=>(!from||Str
   const pr=getDB(KEY_RETURNS).filter(r=>r.type==='purchase'&&(!from||String(r.date)>=from)&&(!to||String(r.date)<=to));let pLoss=0;pr.forEach(r=>{pLoss+=Math.max(0,num(r.invoiceLineTotal)-num(r.returnValue))});
   return{bills,per,rev,cost,gross:rev-cost,retImpact:ret,priceLoss:loss,gst,count:n,purRetLoss:pLoss,net:rev-cost+ret-pLoss,byItem:Object.values(byItem),byCust:Object.values(byCust)}}
 window.renderGlobalLists=function(){};
-window.aarna16={getItems,saveItems,findItem,batchData,billProfit,allProfit,costExPerKg,itemStock,migrate,newItem,logPrice,META,setMeta,K,toReturnOf:name=>batchData(name).reduce((a,b)=>a+num(b.toReturn),0),sellableOf:name=>batchData(name).reduce((a,b)=>a+num(b.sellable==null?b.available:b.sellable),0)};
+window.aarna16={getItems,saveItems,findItem,batchData,billProfit,allProfit,costExPerKg,itemStock,migrate,newItem,logPrice,META,setMeta,K};
 
 /* ================= ITEMS UI ================= */
 let sec6=null;const S6={view:'list',id:null,tab:'overview',q:'',cat:'',hist:'purchases',plp:'3m'};
@@ -10221,7 +10213,7 @@ function tHistory(it){const k=L(it.name),sub=[['purchases','Purchases'],['sales'
     const trend=[];getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(x=>{if(L(x.name)===k)trend.push([p.date,'Purchase '+p.invoiceNo,num(x.rate)*kg])}));getDB(KEY_BILLS).forEach(b=>(b.items||[]).forEach(x=>{if(L(x.name)===k)trend.push([b.date,'Sale '+b.invoiceNo,num(x.rate)*kg])}));
     body='<h4 class="it6-h4">Changes made to this item</h4>'+tbl6(['Date','Price','Old','New','Change','Note'],lg)+'<h4 class="it6-h4">Rates used in bills (per '+E(it.unit)+', ex GST for 2nd bills, incl GST for 1st)</h4>'+tbl6(['Date','Document','Rate'],trend.sort((a,b)=>b[0].localeCompare(a[0])).slice(0,40).map(r=>tr6([E(r[0]),E(r[1]),inr(r[2])])))}
   return '<div class="it6-chips">'+sub.map(s=>'<button class="it6-chip '+(S6.hist===s[0]?'on':'')+'" data-a="hist" data-v="'+s[0]+'">'+s[1]+'</button>').join('')+'</div>'+body}
-function tStock_0(it){const kg=kgOf(it),st=stockIn(it),bs=batchData(it.name),t=today(),min=num(it.minStock);const sell=bs.filter(b=>(b.sellable==null?b.available:b.sellable)>0.0001&&b.code!=='(no batch)')[0];const status=statusOf(it);
+function tStock_0(it){const kg=kgOf(it),st=stockIn(it),bs=batchData(it.name),t=today(),min=num(it.minStock);const sell=bs.filter(b=>b.available>0.0001&&b.code!=='(no batch)')[0];const status=statusOf(it);
   const kp='<div class="it6-kpis"><div class="it6-k"><small>In stock</small><b>'+r3(st)+' '+E(it.unit)+'</b></div><div class="it6-k"><small>Status</small><b class="'+(status[1]==='g'?'pos':'neg')+'">'+status[0]+'</b></div><div class="it6-k"><small>Minimum</small><b>'+(min||'-')+'</b></div><div class="it6-k"><small>Stock value (cost)</small><b>'+inr0(st*num(it.pEx))+'</b></div></div>';
   const rows=bs.map(b=>{const d=b.expiry?dd(b.expiry,t):null,tag=d==null?'-':'<span class="it6-tag '+(d<0?'r':d<=30?'a':'g')+'">'+(d<0?'Expired '+(-d)+' d':d+' days')+'</span>';return tr6(['<b>'+E(b.code)+'</b>',E(b.supplier)+'<br><small>'+E(b.inv)+' \u00B7 '+E(b.date)+'</small>',E(b.expiry||'-')+'<br>'+tag,r3(b.qtyIn/kg),r3((b.sold+b.soldAuto)/kg),r3(b.retIn/kg)+' / '+r3(b.retOut/kg),'<b>'+r3(b.available/kg)+'</b>',inr(b.rateEx*kg)+'<br><small>'+inr(b.rateInc*kg)+' incl</small>'])});
   const exp=bs.filter(b=>b.expiry&&b.available>0);const nxt=exp.sort((a,b)=>a.expiry.localeCompare(b.expiry))[0];
@@ -10297,9 +10289,9 @@ function input6_0(e){const t=e.target;if(t.id==='it6-q'){S6.q=t.value;clearTimeo
 const PRICES14='aarna_v14_prices';
 function custPrice(item,type){const c=($('bill-cust-name')||{}).value;const pl=jg(PRICES14,{})[L(c)];const p=pl&&pl[L(item)];return p&&p['r'+type]}
 function setVal(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}
-function availBatches(name){return batchData(name).filter(b=>(b.sellable==null?b.available:b.sellable)>0.0001&&b.code!=='(no batch)')}
+function availBatches(name){return batchData(name).filter(b=>b.available>0.0001&&b.code!=='(no batch)')}
 function fillBatchSel(tr,name,chosen){const sel=tr.querySelector('.item-batch');if(!sel)return;const it=findItem(name),kg=it?kgOf(it):1,u=it?it.unit:'KG';const exr=!!(tr.querySelector('.item-exr')||{}).checked,bs=name?(exr?batchData(name).filter(b=>b.code!=='(no batch)'):availBatches(name)):[];
-  sel.innerHTML='<option value="">Batch: auto (earliest expiry)</option>'+bs.map(b=>'<option value="'+E(b.code)+'">'+E(b.code)+(b.expiry?' \u00B7 exp '+E(b.expiry):'')+' \u00B7 '+(exr?'sold '+r3(b.sold/kg)+(b.expired?' \u00B7 EXPIRED':''):r3((b.sellable==null?b.available:b.sellable)/kg))+' '+E(u)+'</option>').join('');
+  sel.innerHTML='<option value="">Batch: auto (earliest expiry)</option>'+bs.map(b=>'<option value="'+E(b.code)+'">'+E(b.code)+(b.expiry?' \u00B7 exp '+E(b.expiry):'')+' \u00B7 '+(exr?'sold '+r3(b.sold/kg):r3(b.available/kg))+' '+E(u)+'</option>').join('');
   if(chosen){if(!bs.some(b=>b.code===chosen))sel.insertAdjacentHTML('beforeend','<option value="'+E(chosen)+'">'+E(chosen)+'</option>');sel.value=chosen}}
 function ensureBatchSel(tr,item){if(!tr||tr.querySelector('.item-batch'))return;const td=tr.querySelector('.item-name');if(!td)return;const s=document.createElement('select');s.className='item-batch it6-bsel';s.title='Which batch is being sold (used to trace price on returns)';td.parentElement.appendChild(s);fillBatchSel(tr,td.value,item&&item.batch)}
 const oab=window.addBillingItemRow;
@@ -10324,7 +10316,7 @@ function genBatch(name,date,extra){const d=String(date||today()).replace(/-/g,''
 const ohs=window.handleBillSubmit;
 if(typeof ohs==='function')window.handleBillSubmit=function(e){const rows=[...document.querySelectorAll('#billing-items-tbody tr')],eid=($('bill-edit-id')||{}).value||'',before=getDB(KEY_BILLS).length,oldBNames=eid?((getDB(KEY_BILLS).find(x=>x.id===eid)||{}).items||[]).map(x=>x.name):[],oldBill=eid?JSON.parse(JSON.stringify(getDB(KEY_BILLS).find(x=>x.id===eid)||null)):null;if(!newNameGuard(rows,'.item-name')||!unitGuard(rows,'.item-name','.item-qty-unit')){e.preventDefault();return}partyGuard('bill-cust-name',KEY_CUSTOMERS,'customer');if(($('bill-type-select')||{}).value==='2')enforceGst(rows,'.item-name','.item-igst',calculateBillTotals);
   const picks=rows.map(tr=>{const n=tr.querySelector('.item-name').value,s=tr.querySelector('.item-batch');let v=s?s.value:'';if(!v&&!eid&&!(tr.querySelector('.item-exr')||{}).checked){const a=availBatches(n)[0];v=a?a.code:''}return v});
-  {const warn=[];if(!eid)rows.forEach((tr,i)=>{const n=tr.querySelector('.item-name').value,code=picks[i];if(!code)return;const bb=batchData(n).find(x=>x.code===code);if(!bb)return;const u=tr.querySelector('.item-qty-unit'),f=tr.querySelector('.item-kg-per-unit'),q=num(tr.querySelector('.item-qty').value);if(q>(bb.sellable==null?bb.available:bb.sellable)+1e-9)warn.push(n+' (batch '+code+': '+r3(bb.sellable==null?bb.available:bb.sellable)+' sellable, bill has '+r3(q)+')')});if(warn.length&&!confirm('Alert: stock in the batch is less than the quantity on this bill:\n'+warn.join('\n')+'\nSave anyway?')){e.preventDefault();return}}
+  {const warn=[];if(!eid)rows.forEach((tr,i)=>{const n=tr.querySelector('.item-name').value,code=picks[i];if(!code)return;const bb=batchData(n).find(x=>x.code===code);if(!bb)return;const u=tr.querySelector('.item-qty-unit'),f=tr.querySelector('.item-kg-per-unit'),q=num(tr.querySelector('.item-qty').value);if(q>bb.available+1e-9)warn.push(n+' (batch '+code+': '+r3(bb.available)+' left, bill has '+r3(q)+')')});if(warn.length&&!confirm('Alert: stock in the batch is less than the quantity on this bill:\n'+warn.join('\n')+'\nSave anyway?')){e.preventDefault();return}}
   const res=(()=>{let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=ohs.apply(this,arguments)}finally{window.alert=oa}return{saved,r}})();
   try{if(res.saved){try{applyPendingUnits()}catch(x){console.error(x)}const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===picks.length){b.items.forEach((it,i)=>{if(picks[i])it.batch=picks[i];else delete it.batch;delete it.snapCost;delete it.snapGst});snapBill(b);b.customerId=cidFor(b.customerName,b.customerPhone,b.customerAddress,b.customerGstin);if(oldBill){['delivered','deliveredAuto','deliveredAt','deliveryCost','deliveryExpenseId','deliveryHold'].forEach(k=>{if(oldBill[k]!==undefined)b[k]=oldBill[k]});if(b.deliveryExpenseId){try{const X=getDB(KEY_EXPENSES),ex=X.find(x=>x.id===b.deliveryExpenseId);if(ex&&(ex.customerName!==b.customerName||ex.title.indexOf(b.invoiceNo)<0)){ex.customerName=b.customerName;ex.title='Delivery - '+b.invoiceNo+' - '+b.customerName;ex.remark='Delivery cost for invoice '+b.invoiceNo+' ('+b.customerName+')';setDB(KEY_EXPENSES,X)}}catch(x){}}}setDB(KEY_BILLS,list)}try{reconcileNames(oldBNames,((b&&b.items)||[]).map(x=>x.name))}catch(x){console.error(x)}try{undeleteNames(((b&&b.items)||[]).map(x=>x.name))}catch(x){}migrate();try{purgeOrphans()}catch(x){}try{const cs=getDB(KEY_CUSTOMERS),cc=b&&cs.find(x=>ckey(x.name)===ckey(b.customerName));if(cc&&b&&cc.cid!==b.customerId){cc.cid=b.customerId;setDB(KEY_CUSTOMERS,cs)}}catch(x){}try{renderSavedBills&&renderSavedBills()}catch(x){}}}catch(x){console.error(x)}return res.r};
 const ohp=window.handlePurchaseSubmit;
@@ -10566,7 +10558,7 @@ const osw2=window.switchTab;window.switchTab=function(t){const r=osw2.apply(this
 function gstAllDlg(){const m=META();mdl('Apply GST to all items','<div class="it6-form">'+fld('GST %','<select id="ga-g">'+m.slabs.map(s=>'<option value="'+s+'" '+(num(s)===num(PS().gst)?'selected':'')+'>'+s+'%</option>').join('')+'</select>')+'</div><p class="it6-hint">Sets this GST on every item and recalculates their with-GST prices. Items stay editable one by one. Your project default is '+num(PS().gst)+'%.</p>',()=>{const g=num($('ga-g').value),a=getItems();a.forEach(i=>{i.gst=g;i.gstAuto=true;i.pInc=incFromEx(i.pEx,g);i.sInc=incFromEx(i.sEx,g)});saveItems(a);toast6('GST '+g+'% applied to '+a.length+' items');render6()},'Apply to all')}
 /* ---- bill batch selector (private) ---- */
 function fillBatchSel(tr,name,chosen,keepBlank){const sel=tr.querySelector('.item-batch');if(!sel)return;const it=findItem(name),kg=it?kgOf(it):1,u=it?it.unit:'KG';const bs=name?availBatches(name):[];
-  sel.innerHTML=(keepBlank?'<option value="">No batch (old entry)</option>':(bs.length?'':'<option value="">No batch stock</option>'))+bs.map((b,i)=>{const bp=it?effBatchSale(it,b.code):null;return '<option value="'+E(b.code)+'">'+(i===0?'\u2605 ':'')+E(b.code)+' | '+(b.expiry?'exp '+E(fmtD(b.expiry)):'no expiry')+' | '+r3((b.sellable==null?b.available:b.sellable)/kg)+' '+E(u)+' left'+(bp&&bp.inc>0?' | sell '+inr0(bp.inc):'')+(i===0?(b.expiry?' (earliest expiry)':' (oldest stock)'):'')+'</option>'}).join('');
+  sel.innerHTML=(keepBlank?'<option value="">No batch (old entry)</option>':(bs.length?'':'<option value="">No batch stock</option>'))+bs.map((b,i)=>{const bp=it?effBatchSale(it,b.code):null;return '<option value="'+E(b.code)+'">'+(i===0?'\u2605 ':'')+E(b.code)+' | '+(b.expiry?'exp '+E(fmtD(b.expiry)):'no expiry')+' | '+r3(b.available/kg)+' '+E(u)+' left'+(bp&&bp.inc>0?' | sell '+inr0(bp.inc):'')+(i===0?(b.expiry?' (earliest expiry)':' (oldest stock)'):'')+'</option>'}).join('');
   if(chosen){if(!bs.some(b=>b.code===chosen))sel.insertAdjacentHTML('beforeend','<option value="'+E(chosen)+'">'+E(chosen)+'</option>');sel.value=chosen}else if(keepBlank)sel.value='';else if(bs.length)sel.value=bs[0].code}
 function ensureBatchSel(tr,item){if(!tr||tr.querySelector('.item-batch'))return;const td=tr.querySelector('.item-name');if(!td)return;const w=document.createElement('div');w.className='bsel-wrap';w.innerHTML='<label><i class="fa-solid fa-lock"></i> Batch <small>(only you see this)</small></label><select class="item-batch it6-bsel" title="Choose which batch you are selling. Not shown to the customer."></select>';td.parentElement.appendChild(w);const editing=item&&item.name;fillBatchSel(tr,td.value,item&&item.batch,editing&&!item.batch)}
 function applyBatchRate(tr){const nm=tr.querySelector('.item-name'),it=nm&&findItem(nm.value);if(!it)return;const type=$('bill-type-select').value;if(custPrice(nm.value,type))return;const code=(tr.querySelector('.item-batch')||{}).value,ef=effBatchSale(it,code),price=type==='1'?ef.inc:ef.ex,rt=tr.querySelector('.item-rate');if(rt&&price>0)setVal(rt,r2(price))}
@@ -10842,7 +10834,7 @@ function deleteItemNow(id){const it=findItemById(id);if(!it)return false;const k
 function lastPurchaseLine(name){const k=L(name);let best=null;getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(x=>{if(L(x.name)!==k)return;const key=String(p.date)+'|'+String(p.id);if(!best||key>=best.key)best={key,batch:x.batch||'',expiry:x.expiry||''}}));return best}
 function prefillBatchExp(tr,it){const lb=lastPurchaseLine(it.name);if(!lb)return;const b=tr.querySelector('.pur-item-batch'),x=tr.querySelector('.pur-item-expiry');if(b&&!b.value&&lb.batch){b.value=lb.batch;b.classList.add('pre27');b.title='Filled from the last purchase. You can change it.'}if(x&&!x.value&&lb.expiry){x.value=lb.expiry;x.classList.add('pre27');x.title='Filled from the last purchase. You can change it.'}}
 document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('pre27'))e.target.classList.remove('pre27')},true);
-function flush6(){_it=null;_itv=0;_bc=new Map();_sm=null;_pa=null;_gen++} window.aarnaFlush=function(){flush6();try{window.aarnaFlushPro&&aarnaFlushPro()}catch(e){}};
+function flush6(){_it=null;_itv=0;_bc=new Map();_sm=null;_pa=null;_gen++}
 let _ipDone={};function inProject(pid,fn){const w=window.__aarnaWithProject;if(!pid||!w)return fn();return w(pid,()=>{const cur=true;flush6();if(!_ipDone[pid]){_ipDone[pid]=1;try{migrate();freezeOldBills()}catch(e){console.error(e)}}try{return fn()}finally{}});}
 window.aarnaInvoiceBasis=function(data,from,to,basis){const pid=data&&data.__pid;const r=inProject(pid,()=>{const ok=d=>(!from||String(d)>=from)&&(!to||String(d)<=to),incl=basis==='inclusive';let rev=0,gst=0,cost=0,retRev=0,retGst=0,retCost=0;const items={},months={};
   const it=(n)=>items[L(n)]=items[L(n)]||{name:n,qtySold:0,sales:0,returnSales:0,cogs:0,returnQty:0};
@@ -11039,15 +11031,14 @@ function excelBtn(){const jb=document.querySelector('button[onclick="exportJSONB
 setTimeout(excelBtn,600);document.addEventListener('DOMContentLoaded',()=>setTimeout(excelBtn,300));
 
 function gstTbl(p){const Ls=p.lines;if(!Ls.length)return '';const sum=k=>Ls.reduce((a,l)=>a+num(l[k]),0),sInc=sum('saleInc'),bInc=sum('costIncRaw'),gOut=sum('gstAmt'),gIn=sum('inGst'),itc=claimItc();
-  const rows=Ls.map(l=>{const pg=Math.round((inRatio(l.name,l.batch)-1)*10000)/100,bad=Math.abs(pg-num(l.gst))>0.05;
-    const sEx=l.rev/(num(l.qty)||1),bEx=l.costExRaw/(num(l.qty)||1),sI=l.saleInc/(num(l.qty)||1),bI=l.costIncRaw/(num(l.qty)||1);
-    return '<tr><td>'+E(l.name)+(num(l.qty)<0?' <b style="color:#be123c">(expiry return)</b>':'')+'</td><td>'+num(l.gst)+'%</td><td>'+inr(l.saleInc)+'</td><td>'+inr(l.costIncRaw)+'</td><td>'+inr(l.gstAmt)+'</td><td>'+inr(l.inGst)+'</td><td>'+inr(l.gstAmt-l.inGst)+'</td><td><b class="'+(l.profit>=0?'pos':'neg')+'">'+inr(l.profit)+'</b></td></tr>'+
-     '<tr class="sub"><td colspan="8">Per unit: sell '+inr(sI)+' (ex GST '+inr(sEx)+' + GST '+inr(sI-sEx)+') &middot; buy '+inr(bI)+' (ex GST '+inr(bEx)+' + GST '+inr(bI-bEx)+') &middot; net GST '+inr((sI-sEx)-(bI-bEx))+' &middot; <b>profit '+inr(l.profit/(num(l.qty)||1))+'</b></td></tr>'+
+  const rows=Ls.map(l=>{const q=num(l.qty)||1,pg=Math.round((inRatio(l.name,l.batch)-1)*10000)/100,bad=Math.abs(pg-num(l.gst))>0.05;
+    const sEx=l.rev/q,bEx=l.costExRaw/q,sI=l.saleInc/q,bI=l.costIncRaw/q;
+    return '<tr><td>'+E(l.name)+'</td><td>'+num(l.gst)+'%</td><td>'+inr(l.saleInc)+'</td><td>'+inr(l.costIncRaw)+'</td><td>'+inr(l.gstAmt)+'</td><td>'+inr(l.inGst)+'</td><td>'+inr(l.gstAmt-l.inGst)+'</td><td><b class="'+(l.profit>=0?'pos':'neg')+'">'+inr(l.profit)+'</b></td></tr>'+
+     '<tr class="sub"><td colspan="8">Per unit: sell '+inr(sI)+' (ex GST '+inr(sEx)+' + GST '+inr(sI-sEx)+') &middot; buy '+inr(bI)+' (ex GST '+inr(bEx)+' + GST '+inr(bI-bEx)+') &middot; net GST '+inr((sI-sEx)-(bI-bEx))+' &middot; <b>profit '+inr(l.profit/q)+'</b></td></tr>'+
      (bad?'<tr class="sub"><td colspan="8" style="background:#fff7ed;color:#9a3412"><b>\u26A0 GST mismatch:</b> bought at '+pg+'% GST but this bill uses '+num(l.gst)+'% GST. If '+pg+'% is right for this item, <button type="button" class="it6-b" data-fixgst="1" data-n="'+E(l.name)+'" data-g="'+pg+'">Set item GST to '+pg+'%</button></td></tr>':'')}).join('');
   return '<div class="it6-tw" style="margin-top:8px"><table class="it6-t bp6-gt no-tbl27"><thead><tr><th>Item</th><th>GST %</th><th>Sell (incl GST)</th><th>Buy (incl GST)</th><th>GST collected</th><th>GST credit (paid to supplier)</th><th>Net GST</th><th>Profit</th></tr></thead><tbody>'+rows+
    '<tr class="tot"><td><b>Total</b></td><td></td><td><b>'+inr(sInc)+'</b></td><td><b>'+inr(bInc)+'</b></td><td><b>'+inr(gOut)+'</b></td><td><b>'+inr(gIn)+'</b></td><td><b>'+inr(gOut-gIn)+'</b></td><td><b>'+inr(p.profit)+'</b></td></tr></tbody></table></div>'+
-   '<div class="bp6-g" style="margin-top:6px">Check: Sell incl GST '+inr(sInc)+' &minus; Buy incl GST '+inr(bInc)+' = '+inr(sInc-bInc)+(itc?'; less net GST you pay '+inr(gOut-gIn)+' = <b>'+inr(sInc-bInc-(gOut-gIn))+'</b> (this is the profit above).':'; less all GST collected '+inr(gOut)+' = <b>'+inr(sInc-bInc-gOut)+'</b> (credit switched off, so purchase GST stays a cost).')+'</div>'+
-   (Ls.some(l=>num(l.qty)<0)?'<div class="bp6-g" style="margin-top:6px">Expiry-return lines (negative) reverse the profit of the units returned by the customer. When you return the same goods to your supplier at cost, there is no extra profit or loss.</div>':'')}
+   '<div class="bp6-g" style="margin-top:6px">Check: Sell incl GST '+inr(sInc)+' &minus; Buy incl GST '+inr(bInc)+' = '+inr(sInc-bInc)+(itc?'; less net GST you pay '+inr(gOut-gIn)+' = <b>'+inr(sInc-bInc-(gOut-gIn))+'</b> (this is the profit above).':'; less all GST collected '+inr(gOut)+' = <b>'+inr(sInc-bInc-gOut)+'</b> (credit switched off, so purchase GST stays a cost).')+'</div>'}
 
 /* ---- one smart search box for bills (name, invoice, mobile, item, amount, date, status ...) ---- */
 const _bq={bills:'',sales:''};
@@ -11063,23 +11054,52 @@ function injectBillSearch(){const mk=(id,which,anchor,rerender)=>{if(!anchor||$(
 setTimeout(injectBillSearch,700);
 const oswbq=window.switchTab;window.switchTab=function(t){const r=oswbq.apply(this,arguments);if(t==='billsList'||t==='sales')setTimeout(injectBillSearch,250);return r};
 
-/* ================= v37: expiry returns, supplier scheme, GST/profit clarity ================= */
+/* ================= v39: expiry stock ledger, supplier scheme, bill-complete remark ================= */
 function schemeF(p){const f=p&&p.scheme?num(p.scheme.factor):1;return f>0&&f<1?f:1}window.aarnaSchemeF=schemeF;
 window.aarnaSchemeSnap=function(){const v=$('sch-val');return v?{note:(($('sch-note')||{}).value||'').trim(),mode:($('sch-mode')||{}).value||'amt',val:num(v.value)}:null};
-window.aarnaSchemeAmt=function(gross,snap){snap=snap||aarnaSchemeSnap();if(!snap)return 0;const val=num(snap.val),mode=snap.mode;let a=mode==='pct'?gross*val/100:val;return r2(Math.max(0,Math.min(a,Math.max(gross,0))))};
+window.aarnaSchemeAmt=function(gross,snap){snap=snap||aarnaSchemeSnap();if(!snap)return 0;const val=num(snap.val);let a=snap.mode==='pct'?gross*val/100:val;return r2(Math.max(0,Math.min(a,Math.max(gross,0))))};
 window.aarnaSchemeData=function(sch,gp,snap){snap=snap||aarnaSchemeSnap()||{};return{note:snap.note||'',mode:snap.mode||'amt',value:num(snap.val),amount:r2(sch),gross:r2(gp),factor:gp>0?Math.round((1-sch/gp)*1e6)/1e6:1}};
-window.aarnaSchemeShow=function(sch,pos){const e=$('sch-show'),bd=$('sch-badge');if(e)e.innerHTML=sch>0?'Bill items '+inr(pos)+' &minus; scheme <b>'+inr(sch)+'</b> = payable '+inr(pos-sch)+'. The scheme also lowers the cost of these goods, so your profit is worked out on the discounted cost.':'Enter the scheme value; it is deducted from the purchase total.';if(bd)bd.innerHTML=sch>0?'<b>\u2212'+inr0(sch)+'</b>':''};
+window.aarnaSchemeShow=function(sch,pos){const e=$('sch-show'),bd=$('sch-badge');if(e)e.innerHTML=sch>0?'Bill items '+inr(pos)+' &minus; scheme <b>'+inr(sch)+'</b> = payable '+inr(pos-sch)+'. The scheme also lowers the cost of these goods, so profit is worked out on the discounted cost.':'Enter the scheme value; it is deducted from the purchase total.';if(bd)bd.innerHTML=sch>0?'<b>\u2212'+inr0(sch)+'</b>':''};
 function schemeUI(){if($('sch33'))return;const tb=$('purchase-items-tbody');if(!tb)return;const host=tb.closest('.overflow-x-auto')||tb.closest('table');if(!host||!host.parentNode)return;const d=document.createElement('div');d.id='sch33';d.className='sch33';
   d.innerHTML='<button type="button" id="sch-toggle" class="sch33h"><i class="fa-solid fa-chevron-right"></i> Scheme / discount from supplier <span id="sch-badge"></span></button><div id="sch-body" class="sch33b" style="display:none"><div class="it6-form">'+fld('Scheme name / note','<input id="sch-note" placeholder="e.g. Diwali scheme, 2% cash discount">','wide')+fld('Type','<select id="sch-mode"><option value="amt">Fixed amount (\u20B9)</option><option value="pct">Percent of bill (%)</option></select>')+fld('Value','<input id="sch-val" type="text" inputmode="decimal" class="nf27" placeholder="0">')+'</div><div id="sch-show" class="it6-hint"></div></div>';
   host.parentNode.insertBefore(d,host.nextSibling);
   $('sch-toggle').onclick=()=>{const b=$('sch-body'),open=b.style.display==='none';b.style.display=open?'':'none';$('sch-toggle').firstElementChild.className='fa-solid fa-chevron-'+(open?'down':'right')};
   d.addEventListener('input',()=>{try{calculatePurchaseTotals()}catch(e){}});d.addEventListener('change',()=>{try{calculatePurchaseTotals()}catch(e){}})}
 function schemeOpen(open){schemeUI();const b=$('sch-body');if(!b)return;b.style.display=open?'':'none';$('sch-toggle').firstElementChild.className='fa-solid fa-chevron-'+(open?'down':'right')}
-function schemeFill(p){schemeUI();const sc=p&&p.scheme;$('sch-note').value=sc?sc.note||'':'';$('sch-mode').value=sc?sc.mode||'amt':'amt';$('sch-val').value=sc?sc.value||'':'';schemeOpen(!!sc);try{calculatePurchaseTotals()}catch(e){}}
-function exrDeco(){document.querySelectorAll('#billing-items-tbody tr').forEach(tr=>{if(tr.querySelector('.item-exr'))return;const td=tr.querySelector('.item-name');if(!td||!td.parentElement)return;const l=document.createElement('label');l.className='exr33';l.innerHTML='<input type="checkbox" class="item-exr"> <span>Expiry return (deduct)</span>';td.parentElement.appendChild(l)});
-  document.querySelectorAll('#purchase-items-tbody tr').forEach(tr=>{if(tr.querySelector('.pur-exr'))return;const td=tr.querySelector('.pur-item-name');if(!td||!td.parentElement)return;const l=document.createElement('label');l.className='exr33';l.innerHTML='<input type="checkbox" class="pur-exr"> <span>Expiry return to supplier (deduct)</span>';td.parentElement.appendChild(l)});
-  if($('purchase-form')&&!$('pur-pull-exr')){const add=$('sch33')||$('purchase-items-tbody').closest('.overflow-x-auto');if(add&&add.parentNode){const b=document.createElement('button');b.type='button';b.id='pur-pull-exr';b.className='it6-b';b.style.margin='6px 0';b.innerHTML='<i class="fa-solid fa-rotate-left"></i> Add expired stock to return to supplier';b.onclick=()=>aarnaPullExr();add.parentNode.insertBefore(b,add)}}}
-document.addEventListener('change',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('item-exr')){const tr=t.closest('tr');tr.classList.toggle('exr-on',t.checked);try{fillBatchSel(tr,tr.querySelector('.item-name').value,'')}catch(x){}try{calculateBillTotals()}catch(x){}}else if(t.classList.contains('pur-exr')){try{calculatePurchaseTotals()}catch(x){}}else if(t.classList.contains('pur-item-name')){setTimeout(()=>{try{purHint(t.closest('tr'))}catch(x){}},200)}},true);
+function schemeFill(p){schemeUI();const sc=p&&p.scheme;if(!$('sch-note'))return;$('sch-note').value=sc?sc.note||'':'';$('sch-mode').value=sc?sc.mode||'amt':'amt';$('sch-val').value=sc?sc.value||'':'';schemeOpen(!!sc);try{calculatePurchaseTotals()}catch(e){}}
+
+/* ---- Expired stock ledger: customer -> expired stock -> supplier. It never touches available stock or profit. ---- */
+window.aarnaExpiredLedger=function(){const m=new Map(),get=(n,b)=>{const k=L(n)+'|'+String(b||'');let o=m.get(k);if(!o){o={name:n,batch:b||'',fromCust:0,toSup:0,customers:new Set(),supplier:'',rate:0,expiry:''};m.set(k,o)}return o};
+  getDB(KEY_BILLS).forEach(bl=>(bl.expiryReturns||[]).forEach(x=>{const o=get(x.name,x.batch);o.fromCust+=num(x.qty);if(bl.customerName)o.customers.add(bl.customerName)}));
+  getDB(KEY_PURCHASES).forEach(p=>(p.expiryReturns||[]).forEach(x=>{const o=get(x.name,x.batch);o.toSup+=num(x.qty);if(p.supplier)o.supplier=p.supplier}));
+  m.forEach(o=>{o.balance=Math.round((o.fromCust-o.toSup)*1000)/1000;const bs=batchData(o.name).find(b=>b.code===o.batch),it=findItem(o.name);if(bs){o.rate=r2(bs.rateEx);o.expiry=bs.expiry||'';if(!o.supplier)o.supplier=bs.supplier||''}else o.rate=it?r2(num(it.pEx)):0;o.unit=it?it.unit:''});
+  return [...m.values()].sort((a,b)=>(b.balance>0.0001)-(a.balance>0.0001)||String(a.name).localeCompare(String(b.name)))};
+window.aarnaExpiredOf=function(name){return aarnaExpiredLedger().filter(o=>L(o.name)===L(name)).reduce((a,o)=>a+o.balance,0)};
+function retBanner(it){const r=aarnaExpiredOf(it.name);if(!(r>0.0001))return '';return '<div class="it6-ins warn">Expired stock received from customers: <b>'+r3(r)+' '+E(it.unit)+'</b> (kept separate; not part of available stock). Return it to the supplier from Business Pro &rarr; Stock Pro.</div>'}
+window.aarnaExpiryCard=function(card,tbl,tr,btn,E2){const rows=aarnaExpiredLedger().filter(o=>Math.abs(o.balance)>0.0001||o.fromCust>0);if(!rows.length)return card('Expired stock (from customers, to return to supplier)','fa-rotate-left','<div class="bi5-ins good"><i class="fa-solid fa-check"></i><span>No expired stock is waiting. Tick "Expiry return" on a bill row when a customer gives back expired goods.</span></div>');
+  const sups=[...new Set(rows.filter(r=>r.balance>0.0001&&r.supplier).map(r=>r.supplier))];
+  const body=rows.map(o=>tr(['<b>'+E2(o.name)+'</b>',E2(o.batch||'-'),o.expiry?E2(o.expiry):'-',r3(o.fromCust),r3(o.toSup),'<b style="color:'+(o.balance>0.0001?'#be123c':'#047857')+'">'+r3(o.balance)+' '+E2(o.unit||'')+'</b>',E2([...o.customers].join(', ')||'-'),o.balance>0.0001?btn('retExp','<i class="fa-solid fa-truck-arrow-right"></i> Return to supplier','data-n="'+E2(o.name)+'" data-b="'+E2(o.batch)+'"'):'']));
+  return card('Expired stock (from customers, to return to supplier)','fa-rotate-left','<p style="font-size:10px;color:#64748b;margin:0 0 6px">Flow: customer gives back expired goods (bill) &rarr; they show here &rarr; you give them to the supplier (purchase). Available stock and profit are not changed by this.</p>'+(sups.length?'<div class="pro5-act">'+sups.map(s=>btn('retExpSup','<i class="fa-solid fa-truck-arrow-right"></i> Return all to '+E2(s),'data-s="'+E2(s)+'"','p')).join('')+'</div>':'')+tbl(['Item','Batch','Expiry','From customers','Given to supplier','Balance','Customers',''],body))};
+function fillExr(tr,x){exrDeco();const n=tr.querySelector('.pur-item-name');n.value=x.name;n.dispatchEvent(new Event('change',{bubbles:true}));
+  setTimeout(()=>{const it=findItem(x.name),c=tr.querySelector('.pur-exr');if(c)c.checked=true;tr.querySelector('.pur-item-qty').value=x.qty;tr.querySelector('.pur-item-rate').value=r2(x.rate);if(x.batch)tr.querySelector('.pur-item-batch').value=x.batch;if(x.expiry)tr.querySelector('.pur-item-expiry').value=x.expiry;if(it)tr.querySelector('.pur-item-igst').value=num(it.gst);try{calculatePurchaseTotals()}catch(e){}},700)}
+window.aarnaReturnExpired=function(sel){sel=sel||{};const rows=aarnaExpiredLedger().filter(o=>o.balance>0.0001&&(!sel.name||(L(o.name)===L(sel.name)&&(sel.batch||'')===o.batch))&&(!sel.supplier||o.supplier===sel.supplier));
+  if(!rows.length){toast6('No expired stock to return','warn');return}
+  switchTab('purchase');setTimeout(()=>{try{resetPurchaseForm()}catch(e){}setTimeout(()=>{exrBoot();const sup=$('pur-supplier');if(sup&&rows[0].supplier)sup.value=rows[0].supplier;
+    rows.forEach((x,i)=>{let tr=document.querySelectorAll('#purchase-items-tbody tr')[i];if(!tr){addPurchaseItemRow();const rs=document.querySelectorAll('#purchase-items-tbody tr');tr=rs[rs.length-1]}fillExr(tr,{name:x.name,qty:x.balance,rate:x.rate,batch:x.batch,expiry:x.expiry})});
+    toast6(rows.length+' expiry return line(s) added. Check the rate, then Save.')},250)},350)};
+window.aarnaPullExr=function(){const P=aarnaExpiredLedger().filter(o=>o.balance>0.0001);if(!P.length){toast6('No expired stock from customers is waiting','warn');return}
+  mdl('Expired stock from customers','<p class="it6-hint">Tick what you are giving back to the supplier. Each line is deducted from what you owe the supplier. Available stock is not changed.</p><div class="it6-tw"><table class="it6-t no-tbl27"><thead><tr><th></th><th>Item</th><th>Batch</th><th>Qty</th><th>Customers</th></tr></thead><tbody>'+P.map((x,i)=>'<tr><td><input type="checkbox" class="pe-chk" data-i="'+i+'" checked></td><td>'+E(x.name)+'</td><td>'+E(x.batch||'-')+'</td><td>'+r3(x.balance)+'</td><td>'+E([...x.customers].join(', '))+'</td></tr>').join('')+'</tbody></table></div>',()=>{
+    const pick=[...document.querySelectorAll('#it6-modal .pe-chk')].filter(c=>c.checked).map(c=>P[+c.dataset.i]);if(!pick.length)return false;
+    const free=()=>[...document.querySelectorAll('#purchase-items-tbody tr')].find(tr=>!(tr.querySelector('.pur-item-name')||{}).value);
+    pick.forEach(x=>{let tr=free();if(!tr){addPurchaseItemRow();const rs=document.querySelectorAll('#purchase-items-tbody tr');tr=rs[rs.length-1]}fillExr(tr,{name:x.name,qty:x.balance,rate:x.rate,batch:x.batch,expiry:x.expiry});if(x.supplier&&!$('pur-supplier').value)$('pur-supplier').value=x.supplier});
+    toast6(pick.length+' expiry return line(s) added')},'Add to purchase')};
+window.aarnaExrTag=function(tr,ps){const b=tr.querySelector('button[onclick^="editPurchase("]');if(!b||tr.querySelector('.exr-tag'))return;const m=/editPurchase\('([^']+)'\)/.exec(b.getAttribute('onclick'));const p=m&&ps.find(x=>x.id===m[1]);if(!p||!(p.expiryReturns&&p.expiryReturns.length))return;const d=document.createElement('div');d.className='exr-tag';d.innerHTML='<span class="pay5-badge"><span class="pb r">EXPIRY RETURN \u2212'+inr0(p.expiryReturns.reduce((a,x)=>a+num(x.total),0))+'</span></span>';tr.children[1].appendChild(d)};
+
+/* ---- expiry-return rows in the bill and purchase forms ---- */
+function exrDeco(){document.querySelectorAll('#billing-items-tbody tr').forEach(tr=>{if(tr.querySelector('.item-exr'))return;const td=tr.querySelector('.item-name');if(!td||!td.parentElement)return;const l=document.createElement('label');l.className='exr33';l.innerHTML='<input type="checkbox" class="item-exr"> <span>Expiry return from customer (amount deducted, stock unchanged)</span>';td.parentElement.appendChild(l)});
+  document.querySelectorAll('#purchase-items-tbody tr').forEach(tr=>{if(tr.querySelector('.pur-exr'))return;const td=tr.querySelector('.pur-item-name');if(!td||!td.parentElement)return;const l=document.createElement('label');l.className='exr33';l.innerHTML='<input type="checkbox" class="pur-exr"> <span>Expiry return to supplier (amount deducted, stock unchanged)</span>';td.parentElement.appendChild(l)});
+  if($('purchase-form')&&!$('pur-pull-exr')){const add=$('sch33')||$('purchase-items-tbody').closest('.overflow-x-auto');if(add&&add.parentNode){const b=document.createElement('button');b.type='button';b.id='pur-pull-exr';b.className='it6-b';b.style.margin='6px 0';b.innerHTML='<i class="fa-solid fa-rotate-left"></i> Add expired stock received from customers';b.onclick=()=>aarnaPullExr();add.parentNode.insertBefore(b,add)}}}
+document.addEventListener('change',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('item-exr')){const tr=t.closest('tr');tr.classList.toggle('exr-on',t.checked);try{fillBatchSel(tr,tr.querySelector('.item-name').value,(tr.querySelector('.item-batch')||{}).value)}catch(x){}try{calculateBillTotals()}catch(x){}}else if(t.classList.contains('pur-exr')){try{calculatePurchaseTotals()}catch(x){}}},true);
 const exrObs=()=>{['billing-items-tbody','purchase-items-tbody'].forEach(id=>{const tb=$(id);if(tb&&!tb.__exo){tb.__exo=1;new MutationObserver(()=>{clearTimeout(exrObs.t);exrObs.t=setTimeout(exrDeco,40)}).observe(tb,{childList:true})}})};
 function exrBoot(){try{schemeUI();exrDeco();exrObs()}catch(e){console.error(e)}}
 setTimeout(exrBoot,600);document.addEventListener('DOMContentLoaded',()=>setTimeout(exrBoot,400));
@@ -11089,56 +11109,35 @@ if(typeof occ37==='function')window.calculateBillTotals=function(){const rows=[.
   try{return occ37.apply(this,arguments)}finally{sw.forEach(x=>{x[0].value=x[1]});rows.forEach(tr=>{const c=tr.querySelector('.item-exr');if(c&&c.checked)tr.dataset.below=''})}};
 const ohs37=window.handleBillSubmit;
 if(typeof ohs37==='function')window.handleBillSubmit=function(e){const rows=[...document.querySelectorAll('#billing-items-tbody tr')],exr=rows.map(tr=>!!(tr.querySelector('.item-exr')||{}).checked),raw=[];
+  const eid=($('bill-edit-id')||{}).value||'',before=getDB(KEY_BILLS).length,old=eid?getDB(KEY_BILLS).find(x=>x.id===eid):null;
+  if(old&&old.expiryReturns&&old.expiryReturns.length&&window.__exrRestored!==eid){if(e&&e.preventDefault)e.preventDefault();alert('The expiry return lines of this bill are still loading. Please press Save again in a moment.');return}
   rows.forEach((tr,i)=>{if(exr[i]){const q=tr.querySelector('.item-qty');raw.push([q,q.value]);q.value=String(-Math.abs(num(q.value)))}});
-  const eid=($('bill-edit-id')||{}).value||'',before=getDB(KEY_BILLS).length;let r;try{r=ohs37.apply(this,arguments)}finally{raw.forEach(x=>{if(document.body.contains(x[0]))x[0].value=x[1]})}
-  try{if(exr.some(Boolean)){const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===rows.length){exr.forEach((f,i)=>{if(f)b.items[i].expiryReturn=true});setDB(KEY_BILLS,list)}}}catch(x){console.error(x)}return r};
+  let r;try{r=ohs37.apply(this,arguments)}finally{raw.forEach(x=>{if(document.body.contains(x[0]))x[0].value=x[1]})}
+  try{if(exr.some(Boolean)){const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===rows.length){const er=[];b.items.forEach((it,i)=>{if(exr[i])er.push({name:it.name,batch:it.batch||'',qty:Math.abs(num(it.qty)),rate:num(it.rate),igst:num(it.igst),total:Math.abs(num(it.total))})});b.items=b.items.filter((it,i)=>!exr[i]);b.expiryReturns=er;setDB(KEY_BILLS,list)}}}catch(x){console.error(x)}return r};
 const oeb37=window.editBill;
-if(typeof oeb37==='function')window.editBill=function(id){const r=oeb37.apply(this,arguments);setTimeout(()=>{exrDeco();document.querySelectorAll('#billing-items-tbody tr').forEach(tr=>{const q=tr.querySelector('.item-qty'),c=tr.querySelector('.item-exr');if(q&&c&&num(q.value)<0){c.checked=true;q.value=String(Math.abs(num(q.value)));tr.classList.add('exr-on');try{fillBatchSel(tr,tr.querySelector('.item-name').value,(tr.querySelector('.item-batch')||{}).value)}catch(x){}}});try{calculateBillTotals()}catch(x){}},900);return r};
+if(typeof oeb37==='function')window.editBill=function(id){window.__exrRestored=null;const r=oeb37.apply(this,arguments);setTimeout(()=>{exrDeco();const b=getDB(KEY_BILLS).find(x=>String(x.id)===String(id)),er=(b&&b.expiryReturns)||[];er.forEach(x=>{addBillingItemRow({name:x.name,qty:x.qty,rate:x.rate,igst:x.igst,batch:x.batch})});
+  setTimeout(()=>{const rs=[...document.querySelectorAll('#billing-items-tbody tr')];rs.slice(rs.length-er.length).forEach(tr=>{exrDeco();const c=tr.querySelector('.item-exr');if(c){c.checked=true;tr.classList.add('exr-on');try{fillBatchSel(tr,tr.querySelector('.item-name').value,(tr.querySelector('.item-batch')||{}).value)}catch(x){}}});window.__exrRestored=String(id);try{calculateBillTotals()}catch(x){}},400)},900);return r};
 const ohp37=window.handlePurchaseSubmit;
 if(typeof ohp37==='function')window.handlePurchaseSubmit=function(e){const rows=[...document.querySelectorAll('#purchase-items-tbody tr')],exr=rows.map(tr=>!!(tr.querySelector('.pur-exr')||{}).checked),raw=[];
+  const eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length,old=eid?getDB(KEY_PURCHASES).find(x=>x.id===eid):null;
+  if(old&&old.expiryReturns&&old.expiryReturns.length&&window.__purExrRestored!==eid){if(e&&e.preventDefault)e.preventDefault();alert('The expiry return lines of this purchase are still loading. Please press Save again in a moment.');return}
+  if(!eid&&exr.some(Boolean)){try{const led=aarnaExpiredLedger(),bad=[];rows.forEach((tr,i)=>{if(!exr[i])return;const n=tr.querySelector('.pur-item-name').value.trim(),bt=((tr.querySelector('.pur-item-batch')||{}).value||'').trim(),q=num(tr.querySelector('.pur-item-qty').value),o=led.find(x=>L(x.name)===L(n)&&x.batch===bt),have=o?o.balance:0;if(q>have+1e-9)bad.push(n+(bt?' ('+bt+')':'')+': expired stock recorded '+r3(have)+', returning '+r3(q))});if(bad.length&&!confirm('Expiry return is more than the expired stock you have received from customers:\n'+bad.join('\n')+'\nSave anyway?')){if(e&&e.preventDefault)e.preventDefault();return}}catch(x){}}
   rows.forEach((tr,i)=>{if(exr[i]){const q=tr.querySelector('.pur-item-qty');raw.push([q,q.value]);q.value=String(-Math.abs(num(q.value)))}});
-  const eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length;let r;try{r=ohp37.apply(this,arguments)}finally{raw.forEach(x=>{if(document.body.contains(x[0]))x[0].value=x[1]})}
-  try{if(exr.some(Boolean)){const list=getDB(KEY_PURCHASES),p=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(p&&(p.items||[]).length===rows.length){exr.forEach((f,i)=>{if(f)p.items[i].expiryReturn=true});setDB(KEY_PURCHASES,list);
-      const B=getDB(KEY_BILLS);let ch=false;
-      exr.forEach((f,i)=>{if(!f)return;const it=p.items[i];let q=Math.abs(num(it.qty));B.forEach(b=>(b.items||[]).forEach(x=>{if(q<=0)return;if(L(x.name)===L(it.name)&&(x.expiryReturn||num(x.qty)<0)&&!x.supplierReturned&&(x.batch||'')===(it.batch||'')&&Math.abs(num(x.qty))<=q+1e-9){x.supplierReturned=p.id;q-=Math.abs(num(x.qty));ch=true}}))});
-      if(ch)setDB(KEY_BILLS,B)}}}catch(x){console.error(x)}return r};
+  let r;try{r=ohp37.apply(this,arguments)}finally{raw.forEach(x=>{if(document.body.contains(x[0]))x[0].value=x[1]})}
+  try{if(exr.some(Boolean)){const list=getDB(KEY_PURCHASES),p=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(p&&(p.items||[]).length===rows.length){const er=[];p.items.forEach((it,i)=>{if(exr[i])er.push({name:it.name,batch:it.batch||'',expiry:it.expiry||'',qty:Math.abs(num(it.qty)),rate:num(it.rate),igst:num(it.igst),total:Math.abs(num(it.total))})});p.items=p.items.filter((it,i)=>!exr[i]);p.expiryReturns=er;setDB(KEY_PURCHASES,list)}}}catch(x){console.error(x)}return r};
 const oep37=window.editPurchase;
-if(typeof oep37==='function')window.editPurchase=function(id){const r=oep37.apply(this,arguments);setTimeout(()=>{exrDeco();const p=getDB(KEY_PURCHASES).find(x=>x.id===id);schemeFill(p);document.querySelectorAll('#purchase-items-tbody tr').forEach(tr=>{const q=tr.querySelector('.pur-item-qty'),c=tr.querySelector('.pur-exr');if(q&&c&&num(q.value)<0){c.checked=true;q.value=String(Math.abs(num(q.value)));tr.classList.add('exr-on')}});try{calculatePurchaseTotals()}catch(x){}},900);return r};
+if(typeof oep37==='function')window.editPurchase=function(id){window.__purExrRestored=null;const r=oep37.apply(this,arguments);setTimeout(()=>{exrDeco();const p=getDB(KEY_PURCHASES).find(x=>x.id===id),er=(p&&p.expiryReturns)||[];schemeFill(p);er.forEach(x=>{addPurchaseItemRow({name:x.name,qty:x.qty,rate:x.rate,igst:x.igst,batch:x.batch,expiry:x.expiry})});
+  setTimeout(()=>{const rs=[...document.querySelectorAll('#purchase-items-tbody tr')];rs.slice(rs.length-er.length).forEach(tr=>{exrDeco();const c=tr.querySelector('.pur-exr');if(c){c.checked=true;tr.classList.add('exr-on')}});window.__purExrRestored=id;try{calculatePurchaseTotals()}catch(x){}},500)},900);return r};
 const orp37=window.resetPurchaseForm;
 if(typeof orp37==='function')window.resetPurchaseForm=function(){const r=orp37.apply(this,arguments);setTimeout(()=>{try{schemeFill(null);exrDeco()}catch(e){}},50);return r};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fixgst]');if(!b)return;const n=b.dataset.n,g=num(b.dataset.g),arr=getItems(),it=arr.find(i=>L(i.name)===L(n));if(!it)return;it.gst=g;it.gstAuto=false;it.pInc=incFromEx(it.pEx,g);if(num(it.sEx)>0)it.sInc=incFromEx(it.sEx,g);saveItems(arr);propagateItemGst(n,g);toast6('GST of '+n+' set to '+g+'%');try{previewBillModal(activePrintBill.id)}catch(x){}});
-
-/* ================= v38/39: expired stock, supplier return, bill-complete remark ================= */
-function retBanner(it){const r=batchData(it.name).reduce((a,b)=>a+num(b.toReturn),0);if(!(r>0.0001))return '';return '<div class="it6-ins warn">'+r3(r/kgOf(it))+' '+E(it.unit)+' of this item is expired or held as a customer expiry return. It is <b>not counted as available</b> and is not offered for sale. Return it to the supplier from Purchase or Business Pro &rarr; Stock Pro.</div>'}
-window.aarnaExpiryRows=function(){const out=[],t=today();getItems().forEach(i=>batchData(i.name).forEach(b=>{if(b.code==='(no batch)'&&!(b.hold>0.0001))return;if(!(b.available>0.0001)&&!(b.hold>0.0001))return;out.push({name:i.name,unit:i.unit,code:b.code,expiry:b.expiry||'',days:b.expiry?dd(b.expiry,t):null,avail:Math.max(b.available,0),hold:b.hold||0,sellable:b.sellable||0,toReturn:b.toReturn||0,expired:!!b.expired,supplier:b.supplier||'',rateEx:b.rateEx||0})}));return out.sort((a,b)=>(b.toReturn>0.0001)-(a.toReturn>0.0001)||String(a.expiry||'9999').localeCompare(String(b.expiry||'9999')))};
-window.aarnaExpiryCard=function(rows,card,tbl,tr,btn,E2){if(!rows.length)return '';const sups=[...new Set(rows.filter(r=>r.toReturn>0.0001&&r.supplier).map(r=>r.supplier))];
-  const st=r=>r.expired?'<span class="bi5-tag r">Expired '+(-r.days)+' d</span>':r.hold>0.0001?'<span class="bi5-tag r">Customer expiry return</span>':r.days==null?'-':'<span class="bi5-tag '+(r.days<=30?'r':'')+'">'+r.days+' d left</span>';
-  const body=rows.map(r=>tr(['<b>'+E2(r.name)+'</b>',E2(r.code==='(no batch)'?'-':r.code),r.expiry?E2(r.expiry):'-',st(r),r3(r.avail)+' '+E2(r.unit),'<b style="color:#047857">'+r3(r.sellable)+'</b>',r.toReturn>0.0001?'<b style="color:#be123c">'+r3(r.toReturn)+'</b>':'-',r.toReturn>0.0001?btn('retExp','<i class="fa-solid fa-rotate-left"></i> Return','data-n="'+E2(r.name)+'" data-b="'+E2(r.code==='(no batch)'?'':r.code)+'"'):'']));
-  return card('Stock by batch and expiry (expired stock to return to supplier)','fa-calendar-xmark','<p style="font-size:10px;color:#64748b;margin:0 0 6px">Quantities are what you have <b>now</b> (they reduce when you bill). Expired batches and customer expiry returns are <b>not counted as available</b> and are not offered for sale. Press Return to open a purchase with those units deducted from what you owe the supplier.</p>'+(sups.length?'<div class="pro5-act">'+sups.map(s=>btn('retExpSup','<i class="fa-solid fa-truck-arrow-right"></i> Return all to '+E2(s),'data-s="'+E2(s)+'"','p')).join('')+'</div>':'')+tbl(['Item','Batch','Expiry','Status','On hand','Sellable','To return',''],body))};
-function fillExr(tr,x){exrDeco();const n=tr.querySelector('.pur-item-name');n.value=x.name;n.dispatchEvent(new Event('change',{bubbles:true}));
-  setTimeout(()=>{const it=findItem(x.name),c=tr.querySelector('.pur-exr');if(c)c.checked=true;tr.querySelector('.pur-item-qty').value=x.qty;tr.querySelector('.pur-item-rate').value=r2(x.rate);if(x.code&&x.code!=='(no batch)')tr.querySelector('.pur-item-batch').value=x.code;if(x.expiry)tr.querySelector('.pur-item-expiry').value=x.expiry;if(it)tr.querySelector('.pur-item-igst').value=num(it.gst);try{calculatePurchaseTotals()}catch(e){}},700)}
-function newPurRow(){let tr=[...document.querySelectorAll('#purchase-items-tbody tr')].find(t=>!(t.querySelector('.pur-item-name')||{}).value);if(!tr){addPurchaseItemRow();const rs=document.querySelectorAll('#purchase-items-tbody tr');tr=rs[rs.length-1]}return tr}
-window.aarnaReturnExpired=function(sel){sel=sel||{};const rows=aarnaExpiryRows().filter(r=>r.toReturn>0.0001&&(!sel.name||L(r.name)===L(sel.name))&&(!sel.name||(sel.batch||'')===(r.code==='(no batch)'?'':r.code))&&(!sel.supplier||r.supplier===sel.supplier));
-  if(!rows.length){toast6('Nothing to return','warn');return}
-  switchTab('purchase');setTimeout(()=>{try{resetPurchaseForm()}catch(e){}setTimeout(()=>{exrBoot();const sup=$('pur-supplier');if(sup&&rows[0].supplier)sup.value=rows[0].supplier;
-    rows.forEach(x=>fillExr(newPurRow(),{name:x.name,qty:x.toReturn,rate:x.rateEx,code:x.code,expiry:x.expiry}));
-    toast6(rows.length+' expired / returned line(s) added. Check the rate, then Save.')},250)},350)};
-window.aarnaPullExr=function(){const rows=aarnaExpiryRows().filter(r=>r.toReturn>0.0001);if(!rows.length){toast6('No expired stock to return','warn');return}const cur=L(($('pur-supplier')||{}).value||'');
-  mdl('Expired stock to return to supplier','<p class="it6-hint">Tick what you are returning and set the quantity. These lines are added to this purchase as <b>negative</b>, so the supplier total goes down.</p><div class="it6-tw"><table class="it6-t no-tbl27"><thead><tr><th></th><th>Item</th><th>Batch</th><th>Expiry</th><th>Source</th><th>Return qty</th><th>Supplier</th></tr></thead><tbody>'+rows.map((x,i)=>'<tr><td><input type="checkbox" class="pe-chk" data-i="'+i+'" '+(!cur||L(x.supplier)===cur?'checked':'')+'></td><td>'+E(x.name)+'</td><td>'+E(x.code==='(no batch)'?'-':x.code)+'</td><td>'+E(x.expiry||'-')+'</td><td>'+(x.expired?'Expired':'Customer return')+'</td><td><input class="pe-q" data-i="'+i+'" type="text" inputmode="decimal" value="'+r3(x.toReturn)+'" style="width:70px"></td><td>'+E(x.supplier||'-')+'</td></tr>').join('')+'</tbody></table></div>',()=>{
-    const pick=[...document.querySelectorAll('#it6-modal .pe-chk')].filter(c=>c.checked).map(c=>{const x=rows[+c.dataset.i];return{x,q:Math.min(num((document.querySelector('#it6-modal .pe-q[data-i="'+c.dataset.i+'"]')||{}).value),x.toReturn)}}).filter(p=>p.q>0);
-    if(!pick.length)return false;
-    pick.forEach(p=>fillExr(newPurRow(),{name:p.x.name,qty:p.q,rate:p.x.rateEx,code:p.x.code,expiry:p.x.expiry}));
-    const sup=$('pur-supplier');if(sup&&!sup.value.trim()&&pick[0].x.supplier)sup.value=pick[0].x.supplier;
-    toast6(pick.length+' expired stock line(s) added')},'Add to purchase')};
-function purHint(tr){if(!tr)return;const nm=tr.querySelector('.pur-item-name'),td=nm&&nm.parentElement;if(!td)return;let h=td.querySelector('.exh33');const name=nm.value.trim(),rows=name?aarnaExpiryRows().filter(r=>L(r.name)===L(name)&&r.toReturn>0.0001):[];
-  if(!rows.length){if(h)h.remove();return}const q=rows.reduce((a,r)=>a+r.toReturn,0);if(!h){h=document.createElement('span');h.className='exh33';td.appendChild(h)}
-  h.innerHTML='\u26A0 '+r3(q)+' expired / returned stock of this item<button type="button" data-exh="1">Return it</button>'}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-exh]');if(!b)return;const tr=b.closest('tr'),name=tr.querySelector('.pur-item-name').value;const rows=aarnaExpiryRows().filter(r=>L(r.name)===L(name)&&r.toReturn>0.0001);rows.forEach((x,i)=>{let t=tr;if(i>0){addPurchaseItemRow();const rs=document.querySelectorAll('#purchase-items-tbody tr');t=rs[rs.length-1]}fillExr(t,{name:x.name,qty:x.toReturn,rate:x.rateEx,code:x.code,expiry:x.expiry})})});
+/* ---- bill complete remark ---- */
 const otbc38=window.toggleBillComplete;
 if(typeof otbc38==='function')window.toggleBillComplete=function(id,mk){if(!mk)return otbc38.apply(this,arguments);const b=getDB(KEY_BILLS).find(x=>String(x.id)===String(id));if(!b)return;
   mdl('Complete bill '+(b.invoiceNo||''),'<p class="it6-hint">Add a remark for completing this bill (optional), for example: settled with discount, goods returned, paid by cash.</p><textarea id="cmp-remark" rows="3" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:6px" placeholder="Remark...">'+E(b.completeRemark||'')+'</textarea>',()=>{const t=String(($('cmp-remark')||{}).value||'').trim();otbc38.call(window,id,true);const bills=getDB(KEY_BILLS),x=bills.find(y=>String(y.id)===String(id));if(x){x.completeRemark=t;x.completeDate=today();setDB(KEY_BILLS,bills)}try{renderSavedBills()}catch(e){}},'Mark complete')};
 window.aarnaBillRemark=function(id){const b=getDB(KEY_BILLS).find(x=>String(x.id)===String(id));if(!b)return;
   mdl('Remark for bill '+(b.invoiceNo||''),'<textarea id="cmp-remark" rows="3" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:6px" placeholder="Remark...">'+E(b.completeRemark||'')+'</textarea>',()=>{const bills=getDB(KEY_BILLS),x=bills.find(y=>String(y.id)===String(id));if(x){x.completeRemark=String(($('cmp-remark')||{}).value||'').trim();x.completeDate=x.completeDate||today();setDB(KEY_BILLS,bills)}try{renderSavedBills()}catch(e){}},'Save remark')};
+/* ---- profit panel: GST proof per unit + purchase-vs-item GST check ---- */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fixgst]');if(!b)return;const n=b.dataset.n,g=num(b.dataset.g),arr=getItems(),it=arr.find(i=>L(i.name)===L(n));if(!it)return;it.gst=g;it.gstAuto=false;it.pInc=incFromEx(it.pEx,g);if(num(it.sEx)>0)it.sInc=incFromEx(it.sEx,g);saveItems(arr);propagateItemGst(n,g);toast6('GST of '+n+' set to '+g+'%');try{previewBillModal(activePrintBill.id)}catch(x){}});
 
 window.openItem=function(name){const it=findItem(name);if(it){S6.view='detail';S6.id=it.id;S6.tab='overview'}switchTab('items')};
 function boot6(){shell6();removeGlobal();try{unitsMigrate()}catch(e){console.error('unitsMigrate',e)}migrate();try{syncUnitsFromEntries()}catch(e){console.error(e)}try{repairBillGst()}catch(e){console.error(e)}try{custIdMigrate();assignAllNeg();custDatalist();purgeOrphans()}catch(e){console.error(e)}try{freezeOldBills()}catch(e){console.error(e)}retSetup();expSetup();
@@ -11241,7 +11240,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script><style id="aarna-v21-style">
 .exr33{display:flex;gap:5px;align-items:center;font-size:10px;font-weight:800;color:#be123c;margin-top:4px}tr.exr-on{background:#fff1f2}tr.exr-on input.item-qty,tr.exr-on input.pur-item-qty{color:#be123c;font-weight:800}
-.sch33{margin:8px 0;border:1.5px solid #c7d2fe;border-radius:12px;background:#f8faff}.sch33h{width:100%;text-align:left;padding:9px 12px;font-weight:900;font-size:12px;color:#312e81}.sch33b{padding:4px 12px 10px}.bp6-gt tr.sub td{font-size:10px;color:#475569;background:#f8fafc;white-space:normal}.exh33{font-size:10px;font-weight:800;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:3px 6px;margin-top:4px;display:block}.exh33 button{margin-left:6px;color:#fff;background:#be123c;border-radius:6px;padding:1px 7px}
+.sch33{margin:8px 0;border:1.5px solid #c7d2fe;border-radius:12px;background:#f8faff}.sch33h{width:100%;text-align:left;padding:9px 12px;font-weight:900;font-size:12px;color:#312e81}.sch33b{padding:4px 12px 10px}.bp6-gt tr.sub td{font-size:10px;color:#475569;background:#f8fafc;white-space:normal}
 .bq33{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 10px;border:1.5px solid #c7d2fe;border-radius:12px;background:#fff}.bq33 i{color:#6366f1}.bq33 input{flex:1;border:0;outline:0;font-size:13px;padding:6px 0;min-width:0;background:transparent}
 .bp6-gt td,.bp6-gt th{font-size:10px;white-space:nowrap}.bp6-gt tr.tot td{background:#eef2ff}
 .gap33{margin:8px 0;background:#fff7ed;border:1.5px solid #fb923c;border-radius:12px;padding:9px 11px;color:#7c2d12;font-size:12px}.gap33r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:3px 0}.gap33 button{border:1px solid #fb923c;background:#fff;color:#9a3412;border-radius:8px;padding:3px 9px;font-weight:800;font-size:11px}
