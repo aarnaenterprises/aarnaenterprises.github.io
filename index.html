@@ -4628,16 +4628,20 @@ Email: aarnaenterprises251@gmail.com</div>
 
     function calculatePurchaseTotals() {
       const rows = document.querySelectorAll('#purchase-items-tbody tr');
-      let grand = 0;
+      let grand = 0, pos = 0;
       rows.forEach(r => {
         const qty = parseFloat(r.querySelector('.pur-item-qty').value) || 0;
         const rate = parseFloat(r.querySelector('.pur-item-rate').value) || 0;
         const igst = parseFloat(r.querySelector('.pur-item-igst').value) || 0;
-        const line = (qty * rate) + ((qty * rate) * (igst / 100));
+        const sgn = (r.querySelector('.pur-exr') || {}).checked ? -1 : 1;
+        const line = sgn * ((qty * rate) + ((qty * rate) * (igst / 100)));
         r.querySelector('.pur-line-total').innerText = `₹${line.toFixed(2)}`;
-        grand += line;
+        r.classList.toggle('exr-on', sgn < 0);
+        grand += line; if (sgn > 0) pos += line;
       });
-      document.getElementById('pur-disp-total').innerText = `₹${grand.toFixed(2)}`;
+      const sch = window.aarnaSchemeAmt ? aarnaSchemeAmt(pos) : 0;
+      if (window.aarnaSchemeShow) aarnaSchemeShow(sch, pos);
+      document.getElementById('pur-disp-total').innerText = `₹${(grand - sch).toFixed(2)}`;
     }
 
     function handlePurchaseSubmit(e) {
@@ -9777,7 +9781,7 @@ const csvDl=(rows,name)=>{const esc=v=>'"'+String(v==null?'':v).replace(/"/g,'""
 let _cc=null,_ct=0;
 function costs(){if(_cc&&Date.now()-_ct<3000)return _cc;const m={};
   getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(it=>{const k=L(it.name);if(!k)return;const q=num(it.qty);if(q<=0)return;const r=num(it.rate),g=num(it.igst);
-    const o=m[k]=m[k]||{q:0,inc:0,ex:0};o.q+=q;o.inc+=num(it.total)||q*r*(1+g/100);o.ex+=q*r}));
+    const o=m[k]=m[k]||{q:0,inc:0,ex:0};const sf=(window.aarnaSchemeF?aarnaSchemeF(p):1);o.q+=q;o.inc+=(num(it.total)||q*r*(1+g/100))*sf;o.ex+=q*r*sf}));
   Object.values(m).forEach(o=>{o.cInc=o.inc/o.q;o.cEx=o.ex/o.q});_cc=m;_ct=Date.now();return m}
 function ageing(){const bills=getDB(KEY_BILLS),pays=getDB(KEY_PAYMENTS),rets=getDB(KEY_RETURNS),custs=getDB(KEY_CUSTOMERS),by={};
   bills.forEach(b=>{const k=L(b.customerName);if(!k)return;(by[k]=by[k]||{name:b.customerName,bills:[],paid:0,ret:0,lastPay:''}).bills.push(b)});
@@ -10250,12 +10254,12 @@ if(typeof ocp2==='function')window.calculatePurchaseTotals=function(){const r=oc
 const ohp=window.handlePurchaseSubmit;
 if(typeof ohp==='function')window.handlePurchaseSubmit=function(e){
   if(!checkFactors('pur')){e.preventDefault();return}
-  const eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length,meta=unitMeta('pur'),st=stNow(),tot=curTotal();let paid=st==='paid'?tot:st==='credit'?0:Math.min(num($('pay5-amt').value),tot);
+  const eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length,meta=unitMeta('pur'),schSnap=window.aarnaSchemeSnap?aarnaSchemeSnap():null,st=stNow(),tot=curTotal();let paid=st==='paid'?tot:st==='credit'?0:Math.min(num($('pay5-amt').value),tot);
   const pt={status:st,paidNow:r2(paid),mode:$('pay5-mode').value,payDate:$('pay5-date').value||today(),dueDate:(tot-paid>0.5)?($('pay5-due').value||addDays($('pur-date').value,getPS().supDays)):''};
   if(st==='part'&&!(paid>0)){alert('Enter the amount paid now, or choose Credit.');e.preventDefault();return}
   rememberUnits('pur');const back=swapRows('pur');let r;try{r=ohp.apply(this,arguments)}finally{back()}
   try{const list=getDB(KEY_PURCHASES),p=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);
-    if(p&&(p.items||[]).length===meta.length){let g=0;p.items.forEach((it,i)=>{Object.assign(it,meta[i]);const base=meta[i].qtyDisplay*meta[i].displayRate,gst=num(it.igst);it.total=r2(base*(1+gst/100));g+=it.total});{const ro=window.aarnaPurRoundOf?aarnaPurRoundOf(r2(g)):0,ri=window.aarnaPurRoundInfo?aarnaPurRoundInfo():{mode:'none'};if(ri.mode!=='none'){p.roundOff=ro;p.roundMode=ri.mode;p.roundManual=ri.manual}else{delete p.roundOff;delete p.roundMode;delete p.roundManual}p.grandTotal=r2(g+ro)}p.payTerms=pt;setDB(KEY_PURCHASES,list);syncPurchasePayment(p,pt);try{renderPurchaseTable();renderDashboard()}catch(e){}}}catch(x){console.error('purchase meta',x)}
+    if(p&&(p.items||[]).length===meta.length){let g=0,gp=0;p.items.forEach((it,i)=>{Object.assign(it,meta[i]);const base=meta[i].qtyDisplay*meta[i].displayRate,gst=num(it.igst);it.total=r2(base*(1+gst/100));g+=it.total;if(it.total>0)gp+=it.total});const sch=window.aarnaSchemeAmt?aarnaSchemeAmt(gp,schSnap):0;g=r2(g-sch);if(sch>0)p.scheme=window.aarnaSchemeData(sch,gp,schSnap);else delete p.scheme;{const ro=window.aarnaPurRoundOf?aarnaPurRoundOf(r2(g)):0,ri=window.aarnaPurRoundInfo?aarnaPurRoundInfo():{mode:'none'};if(ri.mode!=='none'){p.roundOff=ro;p.roundMode=ri.mode;p.roundManual=ri.manual}else{delete p.roundOff;delete p.roundMode;delete p.roundManual}p.grandTotal=r2(g+ro)}p.payTerms=pt;setDB(KEY_PURCHASES,list);syncPurchasePayment(p,pt);try{renderPurchaseTable();renderDashboard()}catch(e){}}}catch(x){console.error('purchase meta',x)}
   setTimeout(()=>{resetPayBox();decoratePurchases()},60);return r};
 function syncPurchasePayment(p,pt){const l=getDB(KEY_SUPPLIER_PAYMENTS).filter(x=>x.purchaseId!==p.id);const had=getDB(KEY_SUPPLIER_PAYMENTS).length!==l.length;
   if(pt.paidNow>0)l.unshift({id:'SUPPAY_PUR_'+p.id,supplier:p.supplier,amount:pt.paidNow,date:pt.payDate,mode:pt.mode,reference:'Paid with purchase '+(p.invoiceNo||''),bill:(p.invoiceNo&&p.invoiceNo!=='N/A')?p.invoiceNo:'',purchaseId:p.id,auto:true,createdAt:new Date().toISOString()});
@@ -10279,7 +10283,7 @@ function rebuildPreview(id){const b=getDB(KEY_BILLS).find(x=>String(x.id)===Stri
   const th=(t,c)=>'<th class="border border-slate-300 p-1.5 '+(c||'text-right')+'">'+t+'</th>';
   head.className=t2?'aarna-tax-table-head':'bg-slate-100';head.innerHTML=th('Item','text-left')+th('Qty')+th('Unit','text-center')+th('Rate / Unit')+(t2?th('IGST %')+th('GST Amt'):'')+th(t2?'Total incl. GST':'Total (\u20B9)');
   tb.innerHTML='';(b.items||[]).forEach(it=>{const q=qtyTxt(it),dr=it.displayRate!=null?num(it.displayRate):num(it.rate),taxable=num(it.qty)*num(it.rate),gst=num(it.gstAmount!=null&&it.gstAmount!==''?it.gstAmount:taxable*num(it.igst)/100),total=num(it.total)||(t2?taxable+gst:taxable);
-    const cells=[[E(it.name),'text-left'],[q.q],[E(q.u)+(q.base?'<div style="font-size:8px;color:#64748b">'+q.base+'</div>':''),'text-center'],['\u20B9'+dr.toFixed(2)]];if(t2){cells.push([num(it.igst).toFixed(2)+'%']);cells.push(['\u20B9'+gst.toFixed(2)])}cells.push(['\u20B9'+total.toFixed(2)]);
+    const cells=[[E(it.name)+((it.expiryReturn||num(it.qty)<0)?' <b style="color:#be123c">(Expiry return)</b>':''),'text-left'],[q.q],[E(q.u)+(q.base?'<div style="font-size:8px;color:#64748b">'+q.base+'</div>':''),'text-center'],['\u20B9'+dr.toFixed(2)]];if(t2){cells.push([num(it.igst).toFixed(2)+'%']);cells.push(['\u20B9'+gst.toFixed(2)])}cells.push(['\u20B9'+total.toFixed(2)]);
     const tr=document.createElement('tr');tr.innerHTML=cells.map(c=>'<td class="border border-slate-300 p-1.5 '+(c[1]||'text-right')+' tabular-nums">'+c[0]+'</td>').join('');tb.appendChild(tr)})}
 const opm=window.previewBillModal;
 if(typeof opm==='function')window.previewBillModal=function(id){const r=opm.apply(this,arguments);try{rebuildPreview(id)}catch(e){console.error('preview',e)}return r};
@@ -10363,7 +10367,7 @@ const exFromInc=(p,g)=>r2(num(p)/(1+num(g)/100)),incFromEx=(p,g)=>r2(num(p)*(1+n
 function newItem(name,o){const ps=PS();return Object.assign({id:'ITM_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:String(name).trim(),category:'General',hsn:'',gst:num(ps.gst),unit:(ps.saleUnit||'KG'),kgPerUnit:1,altUnits:[],pEx:0,pInc:0,sEx:0,sInc:0,mrp:0,minStock:0,shelfDays:0,barcode:'',notes:'',createdAt:new Date().toISOString()},o||{})}
 function logPrice(id,field,oldV,newV,note){if(r2(oldV)===r2(newV))return;const l=jg(K.plog,[]);l.unshift({id:'PL'+Date.now()+Math.random().toString(36).slice(2,4),itemId:id,date:today(),field,old:r2(oldV),new:r2(newV),note:note||''});js(K.plog,l.slice(0,2000))}
 /* purchases: latest/avg price per KG (ex GST) */
-function purchaseAgg(){const m={};getDB(KEY_PURCHASES).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(p=>(p.items||[]).forEach(it=>{const k=L(it.name);if(!k)return;const q=num(it.qty);if(q<=0)return;const o=m[k]=m[k]||{q:0,ex:0,inc:0,last:0,lastG:null};o.q+=q;o.ex+=q*num(it.rate);o.inc+=q*num(it.rate)*(1+num(it.igst)/100);o.last=num(it.rate);o.lastG=num(it.igst)}));Object.values(m).forEach(o=>{o.avgEx=o.ex/o.q;o.avgInc=o.inc/o.q});return m}
+function purchaseAgg(){const m={};getDB(KEY_PURCHASES).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(p=>(p.items||[]).forEach(it=>{const k=L(it.name);if(!k)return;const q=num(it.qty);if(q<=0)return;const o=m[k]=m[k]||{q:0,ex:0,inc:0,last:0,lastG:null};const sf=schemeF(p);o.q+=q;o.ex+=q*num(it.rate)*sf;o.inc+=q*num(it.rate)*(1+num(it.igst)/100)*sf;o.last=num(it.rate);o.lastG=num(it.igst)}));Object.values(m).forEach(o=>{o.avgEx=o.ex/o.q;o.avgInc=o.inc/o.q});return m}
 function migrate(){const items=getItems(),have=new Set(items.map(i=>L(i.name)));const names=new Map();
   getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(it=>{if(it.name)names.set(L(it.name),it.name.trim())}));
   getDB(KEY_BILLS).forEach(b=>(b.items||[]).forEach(it=>{if(it.name)names.set(L(it.name),it.name.trim())}));
@@ -10384,7 +10388,7 @@ function batchData_0(name){const k=L(name),map=new Map();let totalSoldAssigned=0
   const pur=getDB(KEY_PURCHASES).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.id).localeCompare(String(b.id)));
   pur.forEach(p=>(p.items||[]).forEach((it,idx)=>{if(L(it.name)!==k)return;const code=(it.batch&&String(it.batch).trim())||'(no batch)';let b=map.get(code);if(!b){b=mkB(code,{expiry:it.expiry||'',date:p.date,supplier:p.supplier,inv:p.invoiceNo,pid:p.id}); map.set(code,b)}
     const q=num(it.qty);b.lines.push({pid:p.id,inv:p.invoiceNo,date:p.date,supplier:p.supplier,qty:q,rate:num(it.rate),gst:num(it.igst),unit:it.qtyUnit||'KG',qd:it.qtyDisplay!=null?num(it.qtyDisplay):q,dr:it.displayRate!=null?num(it.displayRate):num(it.rate),expiry:it.expiry||''});
-    b.qtyIn+=q;b.costEx+=q*num(it.rate);b.costInc+=q*num(it.rate)*(1+num(it.igst)/100);if(it.expiry&&(!b.expiry||it.expiry<b.expiry))b.expiry=it.expiry}));
+    const sf=q>0?schemeF(p):1;b.qtyIn+=q;b.costEx+=q*num(it.rate)*sf;b.costInc+=q*num(it.rate)*(1+num(it.igst)/100)*sf;if(it.expiry&&(!b.expiry||it.expiry<b.expiry))b.expiry=it.expiry}));
   const adjs=getDB(KEY_STOCK_ADJUSTMENTS).filter(a=>L(a.item)===k).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const itg=num((findItem(name)||{}).gst);
   adjs.forEach(a=>{const q=num(a.qty);if(q>0){const b=(a.batch&&map.get(a.batch))||nbOf({date:a.date,inv:'Stock adjustment',pid:'ADJ'});const v=num(a.totalValue)>0?num(a.totalValue):num(a.unitCost)*q;b.qtyIn+=q;b.costEx+=v;b.costInc+=v*(1+itg/100)}});
@@ -10415,7 +10419,7 @@ function billProfit_0(b){const t2=String(b.type)==='2',items=b.items||[];const s
   const rev=lines.reduce((a,l)=>a+l.rev,0),cost=lines.reduce((a,l)=>a+l.cost,0);
   return{lines,rev,cost,profit:rev-cost,retImpact,priceLoss,retVal,retRev,retCost,retGst,rets:retList,inGst:lines.reduce((a,l)=>a+l.inGst,0),net:rev-cost+retImpact,gst:lines.reduce((a,l)=>a+l.gstAmt,0),margin:rev>0?(rev-cost+retImpact)/rev*100:0,noCost:lines.some(l=>l.noCost)}}
 
-function costAsOfDate(name,date){const k=L(name);let q=0,c=0,qa=0,ca=0;getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(it=>{if(L(it.name)!==k)return;const n=num(it.qty);if(n<=0)return;qa+=n;ca+=n*num(it.rate);if(!date||String(p.date)<=String(date)){q+=n;c+=n*num(it.rate)}}));if(q>0)return c/q;return qa>0?ca/qa:0}
+function costAsOfDate(name,date){const k=L(name);let q=0,c=0,qa=0,ca=0;getDB(KEY_PURCHASES).forEach(p=>(p.items||[]).forEach(it=>{if(L(it.name)!==k)return;const n=num(it.qty);if(n<=0)return;const sf=schemeF(p);qa+=n;ca+=n*num(it.rate)*sf;if(!date||String(p.date)<=String(date)){q+=n;c+=n*num(it.rate)*sf}}));if(q>0)return c/q;return qa>0?ca/qa:0}
 function snapBill(b){let ch=false;(b.items||[]).forEach(it=>{if(!it.batch&&!(num(it.snapCost)>0)){const c=costAsOfDate(it.name,b.date);if(c>0){it.snapCost=r2(c*1000)/1000;ch=true}}if(String(b.type)!=='2'&&it.snapGst==null){const f=findItem(it.name);if(f){it.snapGst=num(f.gst);ch=true}}});return ch}
 function freezeOldBills(){if(jg('aarna_v21_frozen',false))return;const list=getDB(KEY_BILLS);let n=0;list.forEach(b=>{if(snapBill(b))n++});if(n)setDB(KEY_BILLS,list);js('aarna_v21_frozen',true)}
 function allProfit(from,to){_retCache=getDB(KEY_RETURNS);try{return allProfit_0(from,to)}finally{_retCache=null}}
@@ -10586,8 +10590,8 @@ const PRICES14='aarna_v14_prices';
 function custPrice(item,type){const c=($('bill-cust-name')||{}).value;const pl=jg(PRICES14,{})[L(c)];const p=pl&&pl[L(item)];return p&&p['r'+type]}
 function setVal(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}
 function availBatches(name){return batchData(name).filter(b=>b.available>0.0001&&b.code!=='(no batch)')}
-function fillBatchSel(tr,name,chosen){const sel=tr.querySelector('.item-batch');if(!sel)return;const it=findItem(name),kg=it?kgOf(it):1,u=it?it.unit:'KG';const bs=name?availBatches(name):[];
-  sel.innerHTML='<option value="">Batch: auto (earliest expiry)</option>'+bs.map(b=>'<option value="'+E(b.code)+'">'+E(b.code)+(b.expiry?' \u00B7 exp '+E(b.expiry):'')+' \u00B7 '+r3(b.available/kg)+' '+E(u)+'</option>').join('');
+function fillBatchSel(tr,name,chosen){const sel=tr.querySelector('.item-batch');if(!sel)return;const it=findItem(name),kg=it?kgOf(it):1,u=it?it.unit:'KG';const exr=!!(tr.querySelector('.item-exr')||{}).checked,bs=name?(exr?batchData(name).filter(b=>b.code!=='(no batch)'):availBatches(name)):[];
+  sel.innerHTML='<option value="">Batch: auto (earliest expiry)</option>'+bs.map(b=>'<option value="'+E(b.code)+'">'+E(b.code)+(b.expiry?' \u00B7 exp '+E(b.expiry):'')+' \u00B7 '+(exr?'sold '+r3(b.sold/kg):r3(b.available/kg))+' '+E(u)+'</option>').join('');
   if(chosen){if(!bs.some(b=>b.code===chosen))sel.insertAdjacentHTML('beforeend','<option value="'+E(chosen)+'">'+E(chosen)+'</option>');sel.value=chosen}}
 function ensureBatchSel(tr,item){if(!tr||tr.querySelector('.item-batch'))return;const td=tr.querySelector('.item-name');if(!td)return;const s=document.createElement('select');s.className='item-batch it6-bsel';s.title='Which batch is being sold (used to trace price on returns)';td.parentElement.appendChild(s);fillBatchSel(tr,td.value,item&&item.batch)}
 const oab=window.addBillingItemRow;
@@ -10611,13 +10615,13 @@ async function withSaveFlag(fn){let saved=false;const oa=window.alert;window.ale
 function genBatch(name,date,extra){const d=String(date||today()).replace(/-/g,'').slice(2),pre='B'+d;let n=0;batchData(name).forEach(b=>{if(b.code.indexOf(pre)===0)n++});return pre+'-'+String(n+1+extra).padStart(2,'0')}
 const ohs=window.handleBillSubmit;
 if(typeof ohs==='function')window.handleBillSubmit=function(e){const rows=[...document.querySelectorAll('#billing-items-tbody tr')],eid=($('bill-edit-id')||{}).value||'',before=getDB(KEY_BILLS).length,oldBNames=eid?((getDB(KEY_BILLS).find(x=>x.id===eid)||{}).items||[]).map(x=>x.name):[],oldBill=eid?JSON.parse(JSON.stringify(getDB(KEY_BILLS).find(x=>x.id===eid)||null)):null;if(!newNameGuard(rows,'.item-name')||!unitGuard(rows,'.item-name','.item-qty-unit')){e.preventDefault();return}partyGuard('bill-cust-name',KEY_CUSTOMERS,'customer');if(($('bill-type-select')||{}).value==='2')enforceGst(rows,'.item-name','.item-igst',calculateBillTotals);
-  const picks=rows.map(tr=>{const n=tr.querySelector('.item-name').value,s=tr.querySelector('.item-batch');let v=s?s.value:'';if(!v&&!eid){const a=availBatches(n)[0];v=a?a.code:''}return v});
+  const picks=rows.map(tr=>{const n=tr.querySelector('.item-name').value,s=tr.querySelector('.item-batch');let v=s?s.value:'';if(!v&&!eid&&!(tr.querySelector('.item-exr')||{}).checked){const a=availBatches(n)[0];v=a?a.code:''}return v});
   {const warn=[];if(!eid)rows.forEach((tr,i)=>{const n=tr.querySelector('.item-name').value,code=picks[i];if(!code)return;const bb=batchData(n).find(x=>x.code===code);if(!bb)return;const u=tr.querySelector('.item-qty-unit'),f=tr.querySelector('.item-kg-per-unit'),q=num(tr.querySelector('.item-qty').value);if(q>bb.available+1e-9)warn.push(n+' (batch '+code+': '+r3(bb.available)+' left, bill has '+r3(q)+')')});if(warn.length&&!confirm('Alert: stock in the batch is less than the quantity on this bill:\n'+warn.join('\n')+'\nSave anyway?')){e.preventDefault();return}}
   const res=(()=>{let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=ohs.apply(this,arguments)}finally{window.alert=oa}return{saved,r}})();
   try{if(res.saved){try{applyPendingUnits()}catch(x){console.error(x)}const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===picks.length){b.items.forEach((it,i)=>{if(picks[i])it.batch=picks[i];else delete it.batch;delete it.snapCost;delete it.snapGst});snapBill(b);b.customerId=cidFor(b.customerName,b.customerPhone,b.customerAddress,b.customerGstin);if(oldBill){['delivered','deliveredAuto','deliveredAt','deliveryCost','deliveryExpenseId','deliveryHold'].forEach(k=>{if(oldBill[k]!==undefined)b[k]=oldBill[k]});if(b.deliveryExpenseId){try{const X=getDB(KEY_EXPENSES),ex=X.find(x=>x.id===b.deliveryExpenseId);if(ex&&(ex.customerName!==b.customerName||ex.title.indexOf(b.invoiceNo)<0)){ex.customerName=b.customerName;ex.title='Delivery - '+b.invoiceNo+' - '+b.customerName;ex.remark='Delivery cost for invoice '+b.invoiceNo+' ('+b.customerName+')';setDB(KEY_EXPENSES,X)}}catch(x){}}}setDB(KEY_BILLS,list)}try{reconcileNames(oldBNames,((b&&b.items)||[]).map(x=>x.name))}catch(x){console.error(x)}try{undeleteNames(((b&&b.items)||[]).map(x=>x.name))}catch(x){}migrate();try{purgeOrphans()}catch(x){}try{const cs=getDB(KEY_CUSTOMERS),cc=b&&cs.find(x=>ckey(x.name)===ckey(b.customerName));if(cc&&b&&cc.cid!==b.customerId){cc.cid=b.customerId;setDB(KEY_CUSTOMERS,cs)}}catch(x){}try{renderSavedBills&&renderSavedBills()}catch(x){}}}catch(x){console.error(x)}return res.r};
 const ohp=window.handlePurchaseSubmit;
 const hps16=function(e){const rows=[...document.querySelectorAll('#purchase-items-tbody tr')],eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length,oldNames=eid?((getDB(KEY_PURCHASES).find(x=>x.id===eid)||{}).items||[]).map(x=>x.name):[];if(!newNameGuard(rows,'.pur-item-name')||!unitGuard(rows,'.pur-item-name','.pur-item-unit')){e.preventDefault();return}enforceGst(rows,'.pur-item-name','.pur-item-igst',calculatePurchaseTotals);partyGuard('pur-supplier',KEY_SUPPLIERS,'supplier');let gen=0;const seen={};
-  rows.forEach((tr,i)=>{const n=(tr.querySelector('.pur-item-name')||{}).value,b=tr.querySelector('.pur-item-batch');if(n&&b&&!b.value.trim()){const k=L(n);seen[k]=(seen[k]||0);b.value=genBatch(n,($('pur-date')||{}).value,seen[k]);seen[k]++;gen++}});
+  rows.forEach((tr,i)=>{const n=(tr.querySelector('.pur-item-name')||{}).value,b=tr.querySelector('.pur-item-batch');if(n&&b&&!b.value.trim()&&!(tr.querySelector('.pur-exr')||{}).checked){const k=L(n);seen[k]=(seen[k]||0);b.value=genBatch(n,($('pur-date')||{}).value,seen[k]);seen[k]++;gen++}});
   if(gen)toast(gen+' batch code(s) created automatically');
   const res=(()=>{let saved=false;const oa=window.alert;window.alert=function(m){if(/saved/i.test(String(m)))saved=true;return oa.apply(this,arguments)};let r;try{r=ohp.apply(this,arguments)}finally{window.alert=oa}return{saved,r}})();
   try{if(res.saved){try{applyPendingUnits()}catch(x){console.error(x)}const list=getDB(KEY_PURCHASES),p=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);try{reconcileNames(oldNames,(p&&p.items||[]).map(x=>x.name))}catch(x){console.error(x)}try{undeleteNames((p&&p.items||[]).map(x=>x.name))}catch(x){}try{migrate()}catch(x){console.error(x)}try{afterPurchase(p,!!eid)}catch(x){console.error(x)}try{refreshAfterSave()}catch(x){}if(eid&&p)toast6('Purchase '+(p.invoiceNo||'')+' updated. Stock and item rates refreshed.')}}catch(x){console.error(x)}return res.r};
@@ -11315,7 +11319,7 @@ function collectProject(pname){const P=pname,o={};const add=(k,head,rows)=>{o[k]
   add('Bills',['Project','Invoice','Type','Date','Customer','Customer ID','Mobile','Address','GSTIN','Items value','Discount','GST','Round off','Bill total','Received','Pending','Delivered','Delivered on','Delivery cost','Remarks'],bills.map(b=>[P,b.invoiceNo,String(b.type)==='1'?'1st bill':'2nd bill (tax)',b.date,b.customerName,b.customerId||'',b.customerPhone||'',b.customerAddress||'',b.customerGstin||'',r2n(b.subtotal),r2n(b.discount),r2n(b.totalIgst),r2n(b.roundOff),r2n(getBillActualSaleTotal(b)),r2n(b.receivedAmount),r2n(b.pendingAmount),b.delivered?'Yes':'No',b.deliveredAt||'',r2n(b.deliveryCost),b.remarks||'']));
   const bi=[];bills.forEach(b=>{let p=null;try{p=billProfit(b)}catch(e){}(b.items||[]).forEach((it,ix)=>{const l=p&&p.lines[ix];bi.push([P,b.invoiceNo,b.date,b.customerName,it.name,it.batch||'',it.qtyDisplay!=null?num(it.qtyDisplay):num(it.qty),it.qtyUnit||'KG',it.displayRate!=null?r2n(it.displayRate):r2n(it.rate),String(b.type)==='2'?num(it.igst):0,r2n(it.total),l?r2n(l.rev):'',l?r2n(l.cost):'',l?r2n(l.profit):''])})});
   add('Bill Items',['Project','Invoice','Date','Customer','Item','Batch','Qty','Unit','Rate','GST %','Line total','Sales ex GST','Cost','Profit'],bi);
-  add('Purchases',['Project','Invoice','Date','Supplier','Round off','Total'],pur.map(p=>[P,p.invoiceNo,p.date,p.supplier,r2n(p.roundOff),r2n(p.grandTotal)]));
+  add('Purchases',['Project','Invoice','Date','Supplier','Round off','Scheme discount','Scheme note','Total'],pur.map(p=>[P,p.invoiceNo,p.date,p.supplier,r2n(p.roundOff),r2n(p.scheme&&p.scheme.amount),(p.scheme&&p.scheme.note)||'',r2n(p.grandTotal)]));
   const pi=[];pur.forEach(p=>(p.items||[]).forEach(it=>pi.push([P,p.invoiceNo,p.date,p.supplier,it.name,it.batch||'',it.expiry||'',it.qtyDisplay!=null?num(it.qtyDisplay):num(it.qty),it.qtyUnit||'KG',it.displayRate!=null?r2n(it.displayRate):r2n(it.rate),num(it.igst),r2n(it.total)])));
   add('Purchase Items',['Project','Invoice','Date','Supplier','Item','Batch','Expiry','Qty','Unit','Rate','GST %','Line total'],pi);
   add('Customer Payments',['Project','Date','Customer','Invoice','Mode','Amount'],pays.map(p=>[P,p.date,p.customerName,p.invoiceNo||'',p.mode||'',r2n(p.amount)]));
@@ -11339,10 +11343,15 @@ setTimeout(excelBtn,600);document.addEventListener('DOMContentLoaded',()=>setTim
 
 
 function gstTbl(p){const Ls=p.lines;if(!Ls.length)return '';const sum=k=>Ls.reduce((a,l)=>a+num(l[k]),0),sInc=sum('saleInc'),bInc=sum('costIncRaw'),gOut=sum('gstAmt'),gIn=sum('inGst'),itc=claimItc();
-  return '<div class="it6-tw" style="margin-top:8px"><table class="it6-t bp6-gt no-tbl27"><thead><tr><th>Item</th><th>GST %</th><th>Sell (incl GST)</th><th>Buy (incl GST)</th><th>GST collected</th><th>GST credit (paid to supplier)</th><th>Net GST</th><th>Profit</th></tr></thead><tbody>'+
-   Ls.map(l=>'<tr><td>'+E(l.name)+'</td><td>'+num(l.gst)+'%</td><td>'+inr(l.saleInc)+'</td><td>'+inr(l.costIncRaw)+'</td><td>'+inr(l.gstAmt)+'</td><td>'+inr(l.inGst)+'</td><td>'+inr(l.gstAmt-l.inGst)+'</td><td><b class="'+(l.profit>=0?'pos':'neg')+'">'+inr(l.profit)+'</b></td></tr>').join('')+
+  const rows=Ls.map(l=>{const q=Math.abs(num(l.qty))||1,sg=num(l.qty)<0?-1:1,pg=Math.round((inRatio(l.name,l.batch)-1)*10000)/100,bad=Math.abs(pg-num(l.gst))>0.05;
+    const sEx=l.rev/(num(l.qty)||1),bEx=l.costExRaw/(num(l.qty)||1),sI=l.saleInc/(num(l.qty)||1),bI=l.costIncRaw/(num(l.qty)||1);
+    return '<tr><td>'+E(l.name)+(num(l.qty)<0?' <b style="color:#be123c">(expiry return)</b>':'')+'</td><td>'+num(l.gst)+'%</td><td>'+inr(l.saleInc)+'</td><td>'+inr(l.costIncRaw)+'</td><td>'+inr(l.gstAmt)+'</td><td>'+inr(l.inGst)+'</td><td>'+inr(l.gstAmt-l.inGst)+'</td><td><b class="'+(l.profit>=0?'pos':'neg')+'">'+inr(l.profit)+'</b></td></tr>'+
+     '<tr class="sub"><td colspan="8">Per unit: sell '+inr(sI)+' (ex GST '+inr(sEx)+' + GST '+inr(sI-sEx)+') &middot; buy '+inr(bI)+' (ex GST '+inr(bEx)+' + GST '+inr(bI-bEx)+') &middot; net GST '+inr((sI-sEx)-(bI-bEx))+' &middot; <b>profit '+inr(l.profit/(num(l.qty)||1))+'</b></td></tr>'+
+     (bad?'<tr class="sub"><td colspan="8" style="background:#fff7ed;color:#9a3412"><b>\u26A0 GST mismatch:</b> bought at '+pg+'% GST but this bill uses '+num(l.gst)+'% GST. If '+pg+'% is right for this item, <button type="button" class="it6-b" data-fixgst="1" data-n="'+E(l.name)+'" data-g="'+pg+'">Set item GST to '+pg+'%</button></td></tr>':'')}).join('');
+  return '<div class="it6-tw" style="margin-top:8px"><table class="it6-t bp6-gt no-tbl27"><thead><tr><th>Item</th><th>GST %</th><th>Sell (incl GST)</th><th>Buy (incl GST)</th><th>GST collected</th><th>GST credit (paid to supplier)</th><th>Net GST</th><th>Profit</th></tr></thead><tbody>'+rows+
    '<tr class="tot"><td><b>Total</b></td><td></td><td><b>'+inr(sInc)+'</b></td><td><b>'+inr(bInc)+'</b></td><td><b>'+inr(gOut)+'</b></td><td><b>'+inr(gIn)+'</b></td><td><b>'+inr(gOut-gIn)+'</b></td><td><b>'+inr(p.profit)+'</b></td></tr></tbody></table></div>'+
-   '<div class="bp6-g" style="margin-top:6px">Check: Sell incl GST '+inr(sInc)+' &minus; Buy incl GST '+inr(bInc)+' = '+inr(sInc-bInc)+(itc?'; less net GST you pay '+inr(gOut-gIn)+' = <b>'+inr(sInc-bInc-(gOut-gIn))+'</b> (this is the profit above).':'; less all GST collected '+inr(gOut)+' = <b>'+inr(sInc-bInc-gOut)+'</b> (credit switched off, so purchase GST stays a cost).')+'</div>'}
+   '<div class="bp6-g" style="margin-top:6px">Check: Sell incl GST '+inr(sInc)+' &minus; Buy incl GST '+inr(bInc)+' = '+inr(sInc-bInc)+(itc?'; less net GST you pay '+inr(gOut-gIn)+' = <b>'+inr(sInc-bInc-(gOut-gIn))+'</b> (this is the profit above).':'; less all GST collected '+inr(gOut)+' = <b>'+inr(sInc-bInc-gOut)+'</b> (credit switched off, so purchase GST stays a cost).')+'</div>'+
+   (Ls.some(l=>num(l.qty)<0)?'<div class="bp6-g" style="margin-top:6px">Expiry-return lines (negative) reverse the profit of the units returned by the customer. When you return the same goods to your supplier at cost, there is no extra profit or loss.</div>':'')}
 
 
 /* ---- one smart search box for bills (name, invoice, mobile, item, amount, date, status ...) ---- */
@@ -11358,6 +11367,64 @@ function injectBillSearch(){const mk=(id,which,anchor,rerender)=>{if(!anchor||$(
   const sf=$('sales-f-cust');mk('bill-q-sales','sales',sf&&sf.closest('.grid'),()=>renderSalesTable())}
 setTimeout(injectBillSearch,700);
 const oswbq=window.switchTab;window.switchTab=function(t){const r=oswbq.apply(this,arguments);if(t==='billsList'||t==='sales')setTimeout(injectBillSearch,250);return r};
+
+
+/* ================= v37: expiry returns (customer -> supplier), supplier scheme, GST/profit clarity ================= */
+function schemeF(p){const f=p&&p.scheme?num(p.scheme.factor):1;return f>0&&f<1?f:1}window.aarnaSchemeF=schemeF;
+window.aarnaSchemeSnap=function(){const v=$('sch-val');return v?{note:(($('sch-note')||{}).value||'').trim(),mode:($('sch-mode')||{}).value||'amt',val:num(v.value)}:null};
+window.aarnaSchemeAmt=function(gross,snap){snap=snap||aarnaSchemeSnap();if(!snap)return 0;const val=num(snap.val),mode=snap.mode;let a=mode==='pct'?gross*val/100:val;return r2(Math.max(0,Math.min(a,Math.max(gross,0))))};
+window.aarnaSchemeData=function(sch,gp,snap){snap=snap||aarnaSchemeSnap()||{};return{note:snap.note||'',mode:snap.mode||'amt',value:num(snap.val),amount:r2(sch),gross:r2(gp),factor:gp>0?Math.round((1-sch/gp)*1e6)/1e6:1}};
+window.aarnaSchemeShow=function(sch,pos){const e=$('sch-show'),bd=$('sch-badge');if(e)e.innerHTML=sch>0?'Bill items '+inr(pos)+' &minus; scheme <b>'+inr(sch)+'</b> = payable '+inr(pos-sch)+'. The scheme also lowers the cost of these goods, so your profit is worked out on the discounted cost.':'Enter the scheme value; it is deducted from the purchase total.';if(bd)bd.innerHTML=sch>0?'<b>\u2212'+inr0(sch)+'</b>':''};
+function schemeUI(){if($('sch33'))return;const tb=$('purchase-items-tbody');if(!tb)return;const host=tb.closest('.overflow-x-auto')||tb.closest('table');if(!host||!host.parentNode)return;const d=document.createElement('div');d.id='sch33';d.className='sch33';
+  d.innerHTML='<button type="button" id="sch-toggle" class="sch33h"><i class="fa-solid fa-chevron-right"></i> Scheme / discount from supplier <span id="sch-badge"></span></button><div id="sch-body" class="sch33b" style="display:none"><div class="it6-form">'+fld('Scheme name / note','<input id="sch-note" placeholder="e.g. Diwali scheme, 2% cash discount">','wide')+fld('Type','<select id="sch-mode"><option value="amt">Fixed amount (\u20B9)</option><option value="pct">Percent of bill (%)</option></select>')+fld('Value','<input id="sch-val" type="text" inputmode="decimal" class="nf27" placeholder="0">')+'</div><div id="sch-show" class="it6-hint"></div></div>';
+  host.parentNode.insertBefore(d,host.nextSibling);
+  $('sch-toggle').onclick=()=>{const b=$('sch-body'),open=b.style.display==='none';b.style.display=open?'':'none';$('sch-toggle').firstElementChild.className='fa-solid fa-chevron-'+(open?'down':'right')};
+  d.addEventListener('input',()=>{try{calculatePurchaseTotals()}catch(e){}});d.addEventListener('change',()=>{try{calculatePurchaseTotals()}catch(e){}})}
+function schemeOpen(open){schemeUI();const b=$('sch-body');if(!b)return;b.style.display=open?'':'none';$('sch-toggle').firstElementChild.className='fa-solid fa-chevron-'+(open?'down':'right')}
+function schemeFill(p){schemeUI();const sc=p&&p.scheme;$('sch-note').value=sc?sc.note||'':'';$('sch-mode').value=sc?sc.mode||'amt':'amt';$('sch-val').value=sc?sc.value||'':'';schemeOpen(!!sc);try{calculatePurchaseTotals()}catch(e){}}
+/* expiry return rows */
+function exrDeco(){document.querySelectorAll('#billing-items-tbody tr').forEach(tr=>{if(tr.querySelector('.item-exr'))return;const td=tr.querySelector('.item-name');if(!td||!td.parentElement)return;const l=document.createElement('label');l.className='exr33';l.innerHTML='<input type="checkbox" class="item-exr"> <span>Expiry return (deduct)</span>';td.parentElement.appendChild(l)});
+  document.querySelectorAll('#purchase-items-tbody tr').forEach(tr=>{if(tr.querySelector('.pur-exr'))return;const td=tr.querySelector('.pur-item-name');if(!td||!td.parentElement)return;const l=document.createElement('label');l.className='exr33';l.innerHTML='<input type="checkbox" class="pur-exr"> <span>Expiry return to supplier (deduct)</span>';td.parentElement.appendChild(l)});
+  if($('purchase-form')&&!$('pur-pull-exr')){const add=$('sch33')||$('purchase-items-tbody').closest('.overflow-x-auto');if(add&&add.parentNode){const b=document.createElement('button');b.type='button';b.id='pur-pull-exr';b.className='it6-b';b.style.margin='6px 0';b.innerHTML='<i class="fa-solid fa-rotate-left"></i> Add expiry returns taken from customers';b.onclick=()=>aarnaPullExr();add.parentNode.insertBefore(b,add)}}}
+document.addEventListener('change',e=>{const t=e.target;if(!t.classList)return;if(t.classList.contains('item-exr')){const tr=t.closest('tr');tr.classList.toggle('exr-on',t.checked);try{fillBatchSel(tr,tr.querySelector('.item-name').value,'')}catch(x){}try{calculateBillTotals()}catch(x){}}else if(t.classList.contains('pur-exr')){try{calculatePurchaseTotals()}catch(x){}}},true);
+const exrObs=()=>{['billing-items-tbody','purchase-items-tbody'].forEach(id=>{const tb=$(id);if(tb&&!tb.__exo){tb.__exo=1;new MutationObserver(()=>{clearTimeout(exrObs.t);exrObs.t=setTimeout(exrDeco,40)}).observe(tb,{childList:true})}})};
+function exrBoot(){try{schemeUI();exrDeco();exrObs()}catch(e){console.error(e)}}
+setTimeout(exrBoot,600);document.addEventListener('DOMContentLoaded',()=>setTimeout(exrBoot,400));
+const oswx=window.switchTab;window.switchTab=function(t){const r=oswx.apply(this,arguments);if(t==='billing'||t==='purchase')setTimeout(exrBoot,200);return r};
+/* bill totals / save with expiry-return rows */
+const occ37=window.calculateBillTotals;
+if(typeof occ37==='function')window.calculateBillTotals=function(){const rows=[...document.querySelectorAll('#billing-items-tbody tr')],sw=[];rows.forEach(tr=>{const c=tr.querySelector('.item-exr');if(c&&c.checked){const q=tr.querySelector('.item-qty');if(q){sw.push([q,q.value]);q.value=String(-Math.abs(num(q.value)))}}tr.classList.toggle('exr-on',!!(c&&c.checked))});
+  try{return occ37.apply(this,arguments)}finally{sw.forEach(x=>{x[0].value=x[1]});rows.forEach(tr=>{const c=tr.querySelector('.item-exr');if(c&&c.checked)tr.dataset.below=''})}};
+const ohs37=window.handleBillSubmit;
+if(typeof ohs37==='function')window.handleBillSubmit=function(e){const rows=[...document.querySelectorAll('#billing-items-tbody tr')],exr=rows.map(tr=>!!(tr.querySelector('.item-exr')||{}).checked),raw=[];
+  rows.forEach((tr,i)=>{if(exr[i]){const q=tr.querySelector('.item-qty');raw.push([q,q.value]);q.value=String(-Math.abs(num(q.value)))}});
+  const eid=($('bill-edit-id')||{}).value||'',before=getDB(KEY_BILLS).length;let r;try{r=ohs37.apply(this,arguments)}finally{raw.forEach(x=>{if(document.body.contains(x[0]))x[0].value=x[1]})}
+  try{if(exr.some(Boolean)){const list=getDB(KEY_BILLS),b=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(b&&(b.items||[]).length===rows.length){exr.forEach((f,i)=>{if(f)b.items[i].expiryReturn=true});setDB(KEY_BILLS,list)}}}catch(x){console.error(x)}return r};
+const oeb37=window.editBill;
+if(typeof oeb37==='function')window.editBill=function(id){const r=oeb37.apply(this,arguments);setTimeout(()=>{exrDeco();document.querySelectorAll('#billing-items-tbody tr').forEach(tr=>{const q=tr.querySelector('.item-qty'),c=tr.querySelector('.item-exr');if(q&&c&&num(q.value)<0){c.checked=true;q.value=String(Math.abs(num(q.value)));tr.classList.add('exr-on');try{fillBatchSel(tr,tr.querySelector('.item-name').value,(tr.querySelector('.item-batch')||{}).value)}catch(x){}}});try{calculateBillTotals()}catch(x){}},900);return r};
+/* purchase: save + edit + reset */
+const ohp37=window.handlePurchaseSubmit;
+if(typeof ohp37==='function')window.handlePurchaseSubmit=function(e){const rows=[...document.querySelectorAll('#purchase-items-tbody tr')],exr=rows.map(tr=>!!(tr.querySelector('.pur-exr')||{}).checked),src=rows.map(tr=>tr.dataset.exrSrc||''),raw=[];
+  rows.forEach((tr,i)=>{if(exr[i]){const q=tr.querySelector('.pur-item-qty');raw.push([q,q.value]);q.value=String(-Math.abs(num(q.value)))}});
+  const eid=($('pur-edit-id')||{}).value||'',before=getDB(KEY_PURCHASES).length;let r;try{r=ohp37.apply(this,arguments)}finally{raw.forEach(x=>{if(document.body.contains(x[0]))x[0].value=x[1]})}
+  try{if(exr.some(Boolean)){const list=getDB(KEY_PURCHASES),p=eid?list.find(x=>x.id===eid):(list.length>before?list[0]:null);if(p&&(p.items||[]).length===rows.length){exr.forEach((f,i)=>{if(f)p.items[i].expiryReturn=true});setDB(KEY_PURCHASES,list);
+      const B=getDB(KEY_BILLS);let ch=false;src.forEach((k,i)=>{if(!exr[i]||!k)return;const q=k.split('|'),b=B.find(x=>x.id===q[0]);if(b&&b.items[+q[1]]){b.items[+q[1]].supplierReturned=p.id;ch=true}});if(ch)setDB(KEY_BILLS,B)}}}catch(x){console.error(x)}return r};
+const oep37=window.editPurchase;
+if(typeof oep37==='function')window.editPurchase=function(id){const r=oep37.apply(this,arguments);setTimeout(()=>{exrDeco();const p=getDB(KEY_PURCHASES).find(x=>x.id===id);schemeFill(p);document.querySelectorAll('#purchase-items-tbody tr').forEach(tr=>{const q=tr.querySelector('.pur-item-qty'),c=tr.querySelector('.pur-exr');if(q&&c&&num(q.value)<0){c.checked=true;q.value=String(Math.abs(num(q.value)));tr.classList.add('exr-on')}});try{calculatePurchaseTotals()}catch(x){}},900);return r};
+const orp37=window.resetPurchaseForm;
+if(typeof orp37==='function')window.resetPurchaseForm=function(){const r=orp37.apply(this,arguments);setTimeout(()=>{try{schemeFill(null);exrDeco()}catch(e){}},50);return r};
+/* pull pending expiry returns from customers into a supplier return */
+function pendingExr(){const out=[];getDB(KEY_BILLS).forEach(b=>(b.items||[]).forEach((it,i)=>{if((it.expiryReturn||num(it.qty)<0)&&!it.supplierReturned)out.push({bid:b.id,idx:i,inv:b.invoiceNo,cust:b.customerName,date:b.date,name:it.name,batch:it.batch||'',qty:Math.abs(num(it.qty))})}));return out}
+window.aarnaPullExr=function(){const P=pendingExr();if(!P.length){toast6('No pending expiry returns from customers','warn');return}
+  mdl('Expiry returns from customers','<p class="it6-hint">Tick what you are sending back to the supplier. These lines are added to this purchase as <b>negative</b> (deducted from what you owe the supplier).</p><div class="it6-tw"><table class="it6-t no-tbl27"><thead><tr><th></th><th>Customer</th><th>Bill</th><th>Item</th><th>Batch</th><th>Qty</th></tr></thead><tbody>'+P.map((x,i)=>'<tr><td><input type="checkbox" class="pe-chk" data-i="'+i+'" checked></td><td>'+E(x.cust)+'</td><td>'+E(x.inv)+'</td><td>'+E(x.name)+'</td><td>'+E(x.batch||'-')+'</td><td>'+r3(x.qty)+'</td></tr>').join('')+'</tbody></table></div>',()=>{
+    const pick=[...document.querySelectorAll('#it6-modal .pe-chk')].filter(c=>c.checked).map(c=>P[+c.dataset.i]);if(!pick.length)return false;
+    const free=()=>[...document.querySelectorAll('#purchase-items-tbody tr')].find(tr=>!(tr.querySelector('.pur-item-name')||{}).value);
+    pick.forEach(x=>{let tr=free();if(!tr){addPurchaseItemRow();const rs=document.querySelectorAll('#purchase-items-tbody tr');tr=rs[rs.length-1]}exrDeco();
+      const n=tr.querySelector('.pur-item-name');n.value=x.name;n.dispatchEvent(new Event('change',{bubbles:true}));tr.dataset.exrSrc=x.bid+'|'+x.idx;
+      setTimeout(()=>{const bs=batchData(x.name).find(b=>b.code===x.batch),it=findItem(x.name),c=tr.querySelector('.pur-exr');if(c)c.checked=true;tr.querySelector('.pur-item-qty').value=x.qty;tr.querySelector('.pur-item-rate').value=r2(bs&&bs.rateEx>0?bs.rateEx:(it?num(it.pEx):0));if(x.batch)tr.querySelector('.pur-item-batch').value=x.batch;if(bs&&bs.expiry)tr.querySelector('.pur-item-expiry').value=bs.expiry;if(it)tr.querySelector('.pur-item-igst').value=num(it.gst);try{calculatePurchaseTotals()}catch(e){}if(bs&&bs.supplier&&!$('pur-supplier').value)$('pur-supplier').value=bs.supplier},700)});
+    toast6(pick.length+' expiry return line(s) added')},'Add to purchase')};
+/* profit panel: per-unit GST proof, purchase-vs-item GST check, expiry note */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fixgst]');if(!b)return;const n=b.dataset.n,g=num(b.dataset.g),arr=getItems(),it=arr.find(i=>L(i.name)===L(n));if(!it)return;it.gst=g;it.gstAuto=false;it.pInc=incFromEx(it.pEx,g);if(num(it.sEx)>0)it.sInc=incFromEx(it.sEx,g);saveItems(arr);propagateItemGst(n,g);toast6('GST of '+n+' set to '+g+'%');try{previewBillModal(activePrintBill.id)}catch(x){}});
 
 window.openItem=function(name){const it=findItem(name);if(it){S6.view='detail';S6.id=it.id;S6.tab='overview'}switchTab('items')};
 function boot6(){shell6();removeGlobal();try{unitsMigrate()}catch(e){console.error('unitsMigrate',e)}migrate();try{syncUnitsFromEntries()}catch(e){console.error(e)}try{repairBillGst()}catch(e){console.error(e)}try{custIdMigrate();assignAllNeg();custDatalist();purgeOrphans()}catch(e){console.error(e)}try{freezeOldBills()}catch(e){console.error(e)}retSetup();expSetup();
@@ -11459,6 +11526,9 @@ function boot(){const s=$('ui6-switch');if(s)s.remove();try{onUI(ui5.get())}catc
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
 </script><style id="aarna-v21-style">
+.exr33{display:flex;gap:5px;align-items:center;font-size:10px;font-weight:800;color:#be123c;margin-top:4px}tr.exr-on{background:#fff1f2}tr.exr-on input.item-qty,tr.exr-on input.pur-item-qty{color:#be123c;font-weight:800}
+.sch33{margin:8px 0;border:1.5px solid #c7d2fe;border-radius:12px;background:#f8faff}.sch33h{width:100%;text-align:left;padding:9px 12px;font-weight:900;font-size:12px;color:#312e81}.sch33b{padding:4px 12px 10px}.bp6-gt tr.sub td{font-size:10px;color:#475569;background:#f8fafc;white-space:normal}
+
 .bq33{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 10px;border:1.5px solid #c7d2fe;border-radius:12px;background:#fff}.bq33 i{color:#6366f1}.bq33 input{flex:1;border:0;outline:0;font-size:13px;padding:6px 0;min-width:0;background:transparent}
 .bp6-gt td,.bp6-gt th{font-size:10px;white-space:nowrap}.bp6-gt tr.tot td{background:#eef2ff}
 
